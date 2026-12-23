@@ -1,45 +1,44 @@
-import { cookies } from "next/headers";
-import { randomBytes, createHash } from "node:crypto";
 import { quote, restaurants } from "../../../lib/core";
 import { can } from "../../../lib/access";
-import { advance, confirmOrder, find, history, save } from "../../../lib/store";
+import {
+  advance,
+  confirmOrder,
+  find,
+  history,
+  save,
+  staffQueue,
+  takeDelivery,
+} from "../../../lib/store";
 import { current, moves, type Status } from "../../../lib/flow";
+import { currentAccount, guestId } from "../../../lib/identity";
 const uuid = /^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
 const isJson = (req: Request) =>
   !!req.headers.get("content-type")?.startsWith("application/json");
-async function demoClient() {
-  const jar = await cookies();
-  let token = jar.get("yami_demo")?.value;
-  if (!token) {
-    token = randomBytes(32).toString("hex");
-    jar.set("yami_demo", token, {
-      httpOnly: true,
-      secure: process.env.VERCEL === "1",
-      sameSite: "strict",
-      maxAge: 86400 * 30,
-      path: "/",
-    });
-  }
-  return {
-    role: "client" as const,
-    id: createHash("sha256").update(token).digest("hex"),
-  };
+const isStaff = (role?: string) => role === "kitchen" || role === "courier";
+// Chacun agit en client sur ses propres commandes, le personnel compris.
+async function identify() {
+  const account = await currentAccount();
+  const id = account?.id ?? (await guestId());
+  return { account, client: { role: "client" as const, id } };
 }
-export async function GET() {
-  const actor = await demoClient();
-  if (!can(actor, "history", { owner: actor.id }))
+export async function GET(req: Request) {
+  const { account, client } = await identify();
+  const headers = { "Cache-Control": "private, no-store" };
+  if (new URL(req.url).searchParams.get("vue") === "pro" && account)
+    return isStaff(account.role)
+      ? Response.json(await staffQueue(account), { headers })
+      : new Response(null, { status: 403 });
+  if (!can(client, "history", { owner: client.id }))
     return new Response(null, { status: 403 });
-  return Response.json(await history(actor.id), {
-    headers: { "Cache-Control": "private, no-store" },
-  });
+  return Response.json(await history(client.id), { headers });
 }
 export async function POST(req: Request) {
   if (!isJson(req)) return new Response(null, { status: 415 });
-  const actor = await demoClient();
-  if (!can(actor, "order")) return new Response(null, { status: 403 });
+  const { client } = await identify();
+  if (!can(client, "order")) return new Response(null, { status: 403 });
   const input = await req.json().catch(() => null);
   if (typeof input?.id === "string" && uuid.test(input.id)) {
-    return Response.json({ ok: await confirmOrder(actor.id, input.id) });
+    return Response.json({ ok: await confirmOrder(client.id, input.id) });
   }
   let order;
   try {
@@ -59,41 +58,61 @@ export async function POST(req: Request) {
   } catch {
     return new Response(null, { status: 400 });
   }
-  await save(actor.id, order);
+  await save(client.id, order);
   return Response.json(order);
 }
-// Démo : le rôle se déduit de la transition et reste limité aux commandes du
-// navigateur. En production, il devra venir d'un compte authentifié.
+// Le personnel agit avec le rôle de son compte, sur les commandes de comptes.
+// Un invité peut simuler tous les rôles, mais sur ses seules commandes.
 export async function PATCH(req: Request) {
   if (!isJson(req)) return new Response(null, { status: 415 });
-  const client = await demoClient();
+  const { account, client } = await identify();
   const input = await req.json().catch(() => null);
+  const status = input?.status as Status;
   const move =
-    typeof input?.status === "string" && Object.hasOwn(moves, input.status)
-      ? moves[input.status as Status]
+    typeof status === "string" && Object.hasOwn(moves, status)
+      ? moves[status]
       : undefined;
   if (!move || typeof input.id !== "string" || !uuid.test(input.id))
     return new Response(null, { status: 400 });
-  const order = await find(client.id, input.id);
-  if (!order) return new Response(null, { status: 404 });
-  const actor = {
-    role: move.role,
-    id: client.id,
-    restaurant: restaurants[input.restaurant],
-  };
+  const found = await find(input.id);
+  const own = found?.owner === client.id;
+  const working = !!account && isStaff(account.role) && move.role !== "client";
+  if (!found || !(working ? found.byAccount : own))
+    return new Response(null, { status: 404 });
+  const { order } = found;
+  const simulated = !account;
+  const actor =
+    move.role === "client"
+      ? client
+      : simulated
+        ? {
+            role: move.role,
+            id: client.id,
+            restaurant: restaurants[input.restaurant],
+          }
+        : {
+            role: account.role,
+            id: account.id,
+            restaurant: restaurants[account.restaurant ?? -1],
+          };
   if (
     !can(actor, move.action, {
-      owner: client.id,
-      courier: client.id,
+      owner: found.owner,
+      courier: simulated ? client.id : found.courier,
       restaurant: restaurants[order.lines[0].restaurant],
     })
   )
     return new Response(null, { status: 403 });
-  const event = { status: input.status as Status, at: Date.now() };
   if (
     current(order.events) !== move.from ||
-    !(await advance(order.id, order.events.length + 1, event))
+    (working &&
+      move.action === "take" &&
+      !(await takeDelivery(order.id, account.id))) ||
+    !(await advance(order.id, order.events.length + 1, {
+      status,
+      at: Date.now(),
+    }))
   )
     return new Response(null, { status: 409 });
-  return Response.json({ ...order, events: [...order.events, event] });
+  return Response.json({ ok: true });
 }

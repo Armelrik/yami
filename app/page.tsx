@@ -30,6 +30,7 @@ import {
 } from "../lib/core";
 import { current, labels, nextMoves } from "../lib/flow";
 import { api, usePolling } from "./client";
+import AccountBox, { useAccount } from "./account";
 import Timeline from "./timeline";
 const normalize = (s: string) =>
   s
@@ -49,6 +50,7 @@ export default function Home() {
     [error, warn] = useState(""),
     [busy, wait] = useState(false),
     [ready, init] = useState(false);
+  const [me, setMe] = useAccount();
   const modal = useRef<HTMLDialogElement>(null),
     input = useRef<HTMLInputElement>(null);
   const bill = quote(cart),
@@ -512,13 +514,17 @@ export default function Home() {
             {draft.address}
             {totals(draft)}
             <p>Espèces à la livraison · Devis valable 5 min</p>
-            <p>Simulation sans débit ni envoi au restaurant.</p>
+            <p>
+              {me
+                ? "Démo sans débit · Commande visible dans l’espace du restaurant."
+                : "Simulation sans débit ni envoi au restaurant."}
+            </p>
             <button
               className="cta"
               disabled={busy}
               onClick={() => checkout(true)}
             >
-              Confirmer la simulation
+              {me ? "Valider la commande" : "Confirmer la simulation"}
             </button>
           </>
         )}
@@ -561,13 +567,22 @@ export default function Home() {
           ))}
         {panel === "Mon profil" && (
           <>
-            <p>Compte de démonstration</p>
+            <AccountBox
+              me={me}
+              onChange={(next) => {
+                setMe(next);
+                list([]);
+              }}
+            />
+            <hr />
             <button onClick={() => show("Mes commandes")}>
               Mes commandes <ChevronRight />
             </button>
-            <a href="/pro">
-              Espace pro (démo) <ChevronRight />
-            </a>
+            {me?.role !== "client" && (
+              <a href="/pro">
+                {me ? "Espace pro" : "Espace pro (démo)"} <ChevronRight />
+              </a>
+            )}
             <hr />
             <strong>Mes favoris</strong>
             {favorites.length ? (

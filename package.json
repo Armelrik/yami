@@ -7,6 +7,7 @@
     "start": "next start",
     "test": "tsx --test lib/*.test.ts",
     "db:init": "node --env-file-if-exists=.env.local scripts/migrate.mjs",
+    "staff": "node --env-file-if-exists=.env.local scripts/staff.mjs",
     "vercel-build": "npm run db:init && npm run build"
   },
   "dependencies": {

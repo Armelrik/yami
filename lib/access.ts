@@ -3,7 +3,7 @@ const grants = {
   client: ["browse", "order", "history", "cancel"],
   manager: ["menu", "sales"],
   kitchen: ["prepare"],
-  courier: ["deliver"],
+  courier: ["take", "deliver"],
   dispatcher: ["assign"],
   support: ["incident"],
   finance: ["reconcile"],
@@ -27,7 +27,9 @@ export function can(
     case "kitchen":
       return !!actor.restaurant && actor.restaurant === resource?.restaurant;
     case "courier":
-      return resource?.courier === actor.id;
+      return action === "take" && !resource?.courier
+        ? true
+        : resource?.courier === actor.id;
     default:
       return true;
   }

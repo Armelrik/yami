@@ -97,3 +97,8 @@ export type Order = ReturnType<typeof quote> & {
   time: number;
 };
 export type TrackedOrder = Order & { events: OrderEvent[] };
+// Vue du personnel : adresse et téléphone selon le rôle et la prise en charge.
+export type StaffOrder = Omit<TrackedOrder, "address"> & {
+  address?: string;
+  phone?: string;
+};

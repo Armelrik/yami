@@ -1,9 +1,8 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { TrackedOrder } from "../lib/core";
-export async function api(body?: object, method = "POST") {
+export async function api(body?: object, method = "POST", url = "/api/orders") {
   const res = await fetch(
-    "/api/orders",
+    url,
     body
       ? {
           method,
@@ -16,9 +15,10 @@ export async function api(body?: object, method = "POST") {
   return res.json();
 }
 // Recharge les commandes toutes les 5 s tant que la vue est active et visible.
-export function usePolling(
+export function usePolling<T>(
   active: boolean,
-  onData: (orders: TrackedOrder[]) => void,
+  onData: (orders: T[]) => void,
+  url?: string,
 ) {
   const handler = useRef(onData),
     latest = useRef(0),
@@ -29,7 +29,7 @@ export function usePolling(
   const refresh = useCallback(async () => {
     const turn = ++latest.current;
     try {
-      const orders = await api();
+      const orders = await api(undefined, undefined, url);
       // Une réponse plus ancienne ne doit pas écraser la plus récente.
       if (turn !== latest.current) return;
       handler.current(orders);
@@ -37,7 +37,7 @@ export function usePolling(
     } catch {
       if (turn === latest.current) setOffline(true);
     }
-  }, []);
+  }, [url]);
   useEffect(() => {
     if (!active) return;
     refresh();

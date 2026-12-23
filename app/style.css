@@ -504,6 +504,19 @@ dialog a {
 .timeline time {
   float: right;
 }
+.account {
+  margin: 0.8rem 0;
+}
+.account small {
+  margin: 0.2rem 0 0.8rem;
+}
+.account .ghost {
+  margin-top: 0.8rem;
+}
+summary {
+  cursor: pointer;
+  margin-top: 2rem;
+}
 main.pro {
   display: block;
   max-width: 44rem;

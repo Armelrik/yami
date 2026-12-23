@@ -47,7 +47,7 @@ export const moves: Partial<Record<Status, Move>> = {
   en_route: {
     from: "prete",
     role: "courier",
-    action: "deliver",
+    action: "take",
     label: "Récupérer la commande",
   },
   livree: {
