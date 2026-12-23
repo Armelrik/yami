@@ -28,6 +28,8 @@ Codes promo (lib/promos.ts) : créés dans /admin, une utilisation par numéro e
 
 Avis (lib/reviews.ts) : une note par commande livrée, publiée sans nom. L’administrateur peut masquer un commentaire, pas retirer la note.
 
+Comptes (lib/reports.ts) : l’administrateur voit par période les espèces encaissées par livreur et les ventes par restaurant, à la date de livraison (heure de Ouagadougou, UTC).
+
 ## Données
 
 Sans DATABASE_URL, le serveur utilise SQLite dans .data. Les photos sont réduites par le navigateur et stockées en base. Les coordonnées sont effacées 90 jours après la commande et les devis abandonnés après un jour ; ce nettoyage s’exécute à chaque commande confirmée.

@@ -928,3 +928,12 @@ dialog form .cta,
   display: block;
   margin-bottom: 0.7rem;
 }
+.pro > .hours input {
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 0.8rem;
+  padding: 0.7rem 0.9rem;
+}
+.pro article + h3 {
+  margin-top: 1.5rem;
+}

@@ -178,11 +178,27 @@ const PASSWORD = "motdepasse-test";
       await client.shot("avis" + width, false);
       await client.tap("Publier mon avis");
       await client.getByText("Votre note").waitFor();
+      await client.tap("Commander à nouveau");
+      await client
+        .getByRole("dialog")
+        .getByText("Brochettes de test")
+        .waitFor();
       console.log(width, "ok");
     }
-    await admin.tap("Commandes");
-    await admin.getByText(/Livrées aujourd’hui : 2/).waitFor();
-    await admin.shot("commandes");
+    await admin.tap("Comptes");
+    await admin.getByText("Commandes livrées").waitFor();
+    // 2 000 F avec le code, puis 2 300 F sans : un seul livreur les détient.
+    await admin
+      .getByRole("article")
+      .filter({ hasText: "+22670000002" })
+      .getByText("4 300 F CFA")
+      .waitFor();
+    await admin
+      .getByRole("article")
+      .filter({ hasText: "Le Maquis" })
+      .getByText("3 000 F CFA", { exact: true })
+      .waitFor();
+    await admin.shot("comptes");
     const rated = await open("/restaurant/1");
     await rated.getByText("★ 4,5 (2 avis)").waitFor();
     await rated.getByText("Très bon repas.").waitFor();

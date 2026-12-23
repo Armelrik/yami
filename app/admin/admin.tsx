@@ -22,6 +22,7 @@ import { api, usePolling } from "../client";
 import Hours from "../hours";
 import Picture from "../picture";
 import Shell from "../shell";
+import Accounting from "./accounting";
 import { Promos, Reviews, type AdminReview } from "./offers";
 type Data = Catalog & {
   staff: (Me & { id: string })[];
@@ -29,7 +30,15 @@ type Data = Catalog & {
   reviews: AdminReview[];
 };
 type Send = (body: object) => Promise<any>;
-const tabs = ["Commandes", "Carte", "Promos", "Avis", "Équipe", "Réglages"];
+const tabs = [
+  "Commandes",
+  "Comptes",
+  "Carte",
+  "Promos",
+  "Avis",
+  "Équipe",
+  "Réglages",
+];
 export default function Admin() {
   const [me, setMe] = useAccount(),
     [setup, setSetup] = useState<string>();
@@ -104,13 +113,14 @@ function Panel() {
       {alert}
       {failed && <p role="alert">Données indisponibles. Rechargez la page.</p>}
       {tab === 0 && <Orders />}
+      {tab === 1 && <Accounting />}
       {data && (
         <fieldset disabled={busy}>
-          {tab === 1 && <Menu data={data} run={run} />}
-          {tab === 2 && <Promos promos={data.promos} run={run} />}
-          {tab === 3 && <Reviews reviews={data.reviews} run={run} />}
-          {tab === 4 && <Staff data={data} run={run} />}
-          {tab === 5 && <Options data={data} run={run} />}
+          {tab === 2 && <Menu data={data} run={run} />}
+          {tab === 3 && <Promos promos={data.promos} run={run} />}
+          {tab === 4 && <Reviews reviews={data.reviews} run={run} />}
+          {tab === 5 && <Staff data={data} run={run} />}
+          {tab === 6 && <Options data={data} run={run} />}
         </fieldset>
       )}
     </>
@@ -123,20 +133,10 @@ function Orders() {
     list,
     "/api/orders?vue=pro",
   );
-  const today = (orders ?? []).filter(
-    (o) =>
-      current(o.events) === "livree" &&
-      new Date(o.events.at(-1)!.at).toDateString() ===
-        new Date().toDateString(),
-  );
   return (
     <>
       <h2>Commandes</h2>
       {offline && <p role="alert">Commandes indisponibles.</p>}
-      <p>
-        Livrées aujourd’hui : {today.length} · Encaissé :{" "}
-        {money(today.reduce((s, o) => s + o.total, 0))}
-      </p>
       {orders?.map((o) => (
         <details key={o.id}>
           <summary>

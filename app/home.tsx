@@ -31,7 +31,7 @@ import {
   type Review,
   type TrackedOrder,
 } from "../lib/core";
-import { current, labels, nextMoves } from "../lib/flow";
+import { current, isActive, labels, nextMoves } from "../lib/flow";
 import { api, reason, usePolling } from "./client";
 import AccountBox, { useAccount } from "./account";
 import Picture from "./picture";
@@ -120,6 +120,17 @@ export default function Home({
       await refresh();
       wait(false);
     }
+  }
+  // Reprend une commande passée, sans les plats qui ne sont plus à la carte.
+  const again = (o: Order) =>
+    o.lines.reduce<Cart>(
+      (next, l) => ({ ...next, ...usable({ [l.id]: l.count }, catalog) }),
+      {},
+    );
+  function reorder(o: Order) {
+    if (shop && !confirm("Remplacer votre panier actuel ?")) return;
+    setCart(again(o));
+    show("Mon panier");
   }
   function browse(value = "", cat = 0) {
     search(value);
@@ -743,6 +754,14 @@ export default function Home({
                         Annuler la commande
                       </button>
                     ))}
+                    {!isActive(current(o.events)) &&
+                      Object.keys(again(o)).length > 0 && (
+                        <button className="ghost" onClick={() => reorder(o)}>
+                          {Object.keys(again(o)).length < o.lines.length
+                            ? "Reprendre les plats disponibles"
+                            : "Commander à nouveau"}
+                        </button>
+                      )}
                   </>
                 )}
               </div>
