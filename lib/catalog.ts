@@ -1,0 +1,114 @@
+import { randomUUID } from "node:crypto";
+import { defaults, type Catalog, type Dish, type Restaurant } from "./core";
+import { query } from "./db";
+export async function getSettings() {
+  const [row] = await query("SELECT payload FROM settings WHERE id=1");
+  return { ...defaults, ...(row ? JSON.parse(String(row.payload)) : {}) };
+}
+export async function getCatalog(): Promise<Catalog> {
+  const [restaurants, dishes, settings] = await Promise.all([
+    query(
+      "SELECT id,name,image,is_open FROM restaurants WHERE archived=0 ORDER BY created,id",
+    ),
+    query(
+      "SELECT d.* FROM dishes d JOIN restaurants r ON r.id=d.restaurant WHERE d.archived=0 AND r.archived=0 ORDER BY d.created,d.id",
+    ),
+    getSettings(),
+  ]);
+  return {
+    restaurants: restaurants.map((r) => ({
+      id: String(r.id),
+      name: String(r.name),
+      image: String(r.image),
+      open: Number(r.is_open) === 1,
+    })),
+    dishes: dishes.map((d) => ({
+      id: String(d.id),
+      restaurant: String(d.restaurant),
+      name: String(d.name),
+      price: Number(d.price),
+      category: Number(d.category),
+      image: String(d.image),
+      available: Number(d.available) === 1,
+    })),
+    settings,
+  };
+}
+export async function saveSettings(value: object) {
+  await query(
+    "INSERT INTO settings(id,payload) VALUES(1,$1) ON CONFLICT(id) DO UPDATE SET payload=excluded.payload",
+    [JSON.stringify(value)],
+  );
+}
+export async function saveRestaurant(
+  r: Pick<Restaurant, "name"> & { id?: string; image?: string },
+) {
+  if (r.id)
+    await query(
+      "UPDATE restaurants SET name=$1,image=coalesce($2,image) WHERE id=$3",
+      [r.name, r.image ?? null, r.id],
+    );
+  else
+    await query(
+      "INSERT INTO restaurants(id,name,image,created) VALUES($1,$2,$3,$4)",
+      [randomUUID(), r.name, r.image ?? "/6.webp", Date.now()],
+    );
+}
+export async function saveDish(
+  d: Pick<Dish, "name" | "price" | "category" | "restaurant"> & {
+    id?: string;
+    image?: string;
+  },
+) {
+  if (d.id)
+    await query(
+      "UPDATE dishes SET name=$1,price=$2,category=$3,restaurant=$4,image=coalesce($5,image) WHERE id=$6",
+      [d.name, d.price, d.category, d.restaurant, d.image ?? null, d.id],
+    );
+  else
+    await query(
+      "INSERT INTO dishes(id,name,price,category,restaurant,image,created) VALUES($1,$2,$3,$4,$5,$6,$7)",
+      [
+        randomUUID(),
+        d.name,
+        d.price,
+        d.category,
+        d.restaurant,
+        d.image ?? "/10.webp",
+        Date.now(),
+      ],
+    );
+}
+export const setOpen = (id: string, value: boolean) =>
+  query("UPDATE restaurants SET is_open=$1 WHERE id=$2", [Number(value), id]);
+export const setAvailable = (id: string, value: boolean) =>
+  query("UPDATE dishes SET available=$1 WHERE id=$2", [Number(value), id]);
+export const archive = (kind: "restaurant" | "dish", id: string) =>
+  query(
+    kind === "dish"
+      ? "UPDATE dishes SET archived=1 WHERE id=$1"
+      : "UPDATE restaurants SET archived=1,is_open=0 WHERE id=$1",
+    [id],
+  );
+// Les photos arrivent déjà réduites par le navigateur ; le type est vérifié ici.
+const kinds: [string, (b: Buffer) => boolean][] = [
+  ["image/webp", (b) => b.toString("latin1", 8, 12) === "WEBP"],
+  ["image/jpeg", (b) => b.readUInt16BE(0) === 0xffd8],
+  ["image/png", (b) => b.toString("latin1", 1, 4) === "PNG"],
+];
+export const imageType = (b: Buffer) =>
+  b.length > 12 ? kinds.find(([, test]) => test(b))?.[0] : undefined;
+export async function saveImage(base64: string) {
+  const bytes = Buffer.from(base64, "base64");
+  if (bytes.length > 400000 || !imageType(bytes)) return null;
+  const id = randomUUID();
+  await query("INSERT INTO images(id,data) VALUES($1,$2)", [
+    id,
+    bytes.toString("base64"),
+  ]);
+  return "/api/images/" + id;
+}
+export async function readImage(id: string) {
+  const [row] = await query("SELECT data FROM images WHERE id=$1", [id]);
+  return row ? Buffer.from(String(row.data), "base64") : null;
+}

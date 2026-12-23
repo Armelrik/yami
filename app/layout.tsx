@@ -2,6 +2,8 @@ import "@fontsource-variable/nunito-sans";
 import "./style.css";
 export const metadata = {
   title: "Yami • Livraison de repas à Ouaga",
+  description:
+    "Commandez vos plats préférés auprès des restaurants de Ouagadougou, livrés chez vous et payés en espèces.",
   icons: { icon: "/yami.svg" },
 };
 export default function Layout({ children }: { children: React.ReactNode }) {

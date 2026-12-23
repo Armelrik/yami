@@ -1,0 +1,214 @@
+"use client";
+import { useEffect, useRef, useState } from "react";
+import { money, type Catalog, type TrackedOrder } from "../../lib/core";
+import {
+  current,
+  isActive,
+  labels,
+  nextMoves,
+  type Status,
+} from "../../lib/flow";
+import AccountBox, {
+  PasswordForm,
+  StaffLogin,
+  useAccount,
+  useSend,
+  type Me,
+} from "../account";
+import { api, usePolling } from "../client";
+import Shell from "../shell";
+export default function Pro() {
+  const [me, setMe] = useAccount();
+  return (
+    <Shell title="Espace pro">
+      {me === undefined ? (
+        <p>Chargement…</p>
+      ) : !me ? (
+        <>
+          <h2>Connexion du personnel</h2>
+          <StaffLogin onChange={setMe} />
+          <p>Accès oublié ? L’administrateur peut vous en créer un nouveau.</p>
+        </>
+      ) : (
+        <>
+          <AccountBox me={me} onChange={setMe} />
+          {me.role === "client" ? (
+            <p>Cet espace est réservé aux restaurants et aux livreurs.</p>
+          ) : (
+            <>
+              {me.role === "admin" && (
+                <a href="/admin">Administration du site</a>
+              )}
+              {me.role === "kitchen" && <ShopControls />}
+              <Board key={me.phone} me={me} />
+              <PasswordForm />
+            </>
+          )}
+        </>
+      )}
+    </Shell>
+  );
+}
+function ShopControls() {
+  const [data, setData] = useState<Catalog>();
+  const { send, busy, alert } = useSend("/api/manage");
+  const load = () =>
+    api(undefined, "GET", "/api/manage")
+      .then(setData)
+      .catch(() => {});
+  useEffect(() => {
+    load();
+  }, []);
+  const shop = data?.restaurants[0];
+  if (!shop) return null;
+  const toggle = async (action: string, id: string, value: boolean) => {
+    await send({ action, id, value });
+    await load();
+  };
+  return (
+    <>
+      <h2>{shop.name}</h2>
+      <button
+        role="switch"
+        aria-checked={shop.open}
+        className="ghost switch"
+        disabled={busy}
+        onClick={() => toggle("open", shop.id, !shop.open)}
+      >
+        {shop.open ? "Ouvert · Fermer" : "Fermé · Ouvrir aux commandes"}
+      </button>
+      <details>
+        <summary>Plats disponibles</summary>
+        {data.dishes.map((d) => (
+          <p className="row" key={d.id}>
+            <span style={{ flex: 1 }}>{d.name}</span>
+            <button
+              role="switch"
+              aria-checked={d.available}
+              aria-label={d.name}
+              className="ghost switch"
+              disabled={busy}
+              onClick={() => toggle("available", d.id, !d.available)}
+            >
+              {d.available ? "Disponible" : "Épuisé"}
+            </button>
+          </p>
+        ))}
+      </details>
+      {alert}
+    </>
+  );
+}
+function beep() {
+  try {
+    const audio = new AudioContext(),
+      tone = audio.createOscillator(),
+      volume = audio.createGain();
+    volume.gain.value = 0.2;
+    tone.connect(volume).connect(audio.destination);
+    tone.frequency.value = 880;
+    tone.start();
+    tone.stop(audio.currentTime + 0.4);
+    tone.onended = () => audio.close();
+  } catch {}
+}
+function Board({ me }: { me: Me }) {
+  const [orders, list] = useState<TrackedOrder[]>(),
+    [error, warn] = useState(""),
+    [busy, wait] = useState(false);
+  const { refresh, offline } = usePolling<TrackedOrder>(
+    true,
+    list,
+    "/api/orders?vue=pro",
+  );
+  const todo = (orders ?? [])
+    .filter((o) => {
+      const status = current(o.events);
+      return isActive(status) && nextMoves(status, me.role).length;
+    })
+    .sort((a, b) => a.time - b.time);
+  // Signale les commandes arrivées depuis le dernier passage.
+  const known = useRef<Set<string>>(undefined);
+  useEffect(() => {
+    if (!orders) return;
+    const ids = todo.map((o) => o.id);
+    if (known.current && ids.some((id) => !known.current!.has(id))) beep();
+    known.current = new Set([...(known.current ?? []), ...ids]);
+    document.title =
+      (ids.length ? `(${ids.length}) ` : "") + "Espace pro • Yami";
+  }, [orders]);
+  async function move(id: string, status: Status) {
+    if (status === "annulee" && !confirm("Annuler cette commande ?")) return;
+    wait(true);
+    warn("");
+    try {
+      await api({ id, status }, "PATCH");
+    } catch {
+      warn("Action refusée : la commande a peut-être déjà évolué.");
+    } finally {
+      await refresh();
+      wait(false);
+    }
+  }
+  return (
+    <>
+      <h2>Commandes à traiter</h2>
+      <p>
+        Gardez cette page ouverte : elle s’actualise toutes les 5 secondes et
+        sonne à chaque nouvelle commande.
+      </p>
+      {error && <p role="alert">{error}</p>}
+      {offline && (
+        <p role="alert">Commandes indisponibles. Nouvel essai en cours.</p>
+      )}
+      {todo.map((o) => (
+        <article key={o.id}>
+          <strong>
+            {labels[current(o.events)]} · #{o.id.slice(0, 6)}
+          </strong>
+          <small>
+            {new Date(o.time).toLocaleString("fr-FR")} · {o.restaurantName}
+          </small>
+          {o.lines.map((l) => (
+            <div key={l.id}>
+              {l.count} × {l.name}
+            </div>
+          ))}
+          <p>
+            {o.address}
+            {o.phone && (
+              <>
+                <br />
+                {o.customer} · <a href={"tel:" + o.phone}>{o.phone}</a>
+              </>
+            )}
+            {me.role !== "kitchen" && (
+              <>
+                <br />À encaisser : {money(o.total)}
+              </>
+            )}
+          </p>
+          <div className="actions">
+            {nextMoves(current(o.events), me.role).map((m) => (
+              <button
+                key={m.to}
+                className={
+                  m.to === "refusee" || m.to === "annulee" ? "ghost" : "cta"
+                }
+                disabled={busy}
+                onClick={() => move(o.id, m.to)}
+              >
+                {m.label}
+              </button>
+            ))}
+          </div>
+        </article>
+      ))}
+      {!todo.length && (
+        <p>
+          {orders ? "Aucune commande à traiter." : !offline && "Chargement…"}
+        </p>
+      )}
+    </>
+  );
+}

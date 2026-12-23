@@ -1,29 +1,29 @@
-import { createHash, randomBytes, randomInt, randomUUID } from "node:crypto";
+import {
+  createHash,
+  randomBytes,
+  randomInt,
+  randomUUID,
+  scrypt,
+  timingSafeEqual,
+} from "node:crypto";
+import { promisify } from "node:util";
 import type { Role } from "./access";
 import { query } from "./db";
 export type Account = {
   id: string;
   phone: string;
   role: Role;
-  restaurant: number | null;
+  restaurant: string | null;
 };
 const MINUTE = 60000,
   HOUR = 60 * MINUTE;
 export const SESSION_DAYS = 30;
 export const hash = (s: string) => createHash("sha256").update(s).digest("hex");
-// Numéro burkinabè, indicatif facultatif : renvoie +226XXXXXXXX ou null.
-export function parsePhone(input: unknown) {
-  if (typeof input !== "string" || input.length > 30) return null;
-  const digits = input
-    .replace(/[\s.\-]/g, "")
-    .replace(/^(\+|00)?226(?=\d{8}$)/, "");
-  return /^\d{8}$/.test(digits) ? "+226" + digits : null;
-}
 const toAccount = (r: Record<string, unknown>): Account => ({
   id: String(r.id),
   phone: String(r.phone),
   role: r.role as Role,
-  restaurant: r.restaurant === null ? null : Number(r.restaurant),
+  restaurant: (r.restaurant_id as string | null) ?? null,
 });
 // Un code par minute et cinq par heure et par numéro ; null si la limite est atteinte.
 export async function createCode(phone: string, now = Date.now()) {
@@ -62,13 +62,21 @@ export async function checkCode(phone: string, code: string, now = Date.now()) {
   );
   return used.length > 0;
 }
+const columns = "a.id,a.phone,a.role,s.restaurant_id";
+async function byPhone(phone: string) {
+  const [row] = await query(
+    `SELECT ${columns},s.password FROM accounts a LEFT JOIN staff_access s ON s.account_id=a.id WHERE a.phone=$1`,
+    [phone],
+  );
+  return row;
+}
 export async function openSession(phone: string, now = Date.now()) {
   await query("DELETE FROM sessions WHERE expires<=$1", [now]);
-  const [row] = await query(
-    "INSERT INTO accounts(id,phone,created) VALUES($1,$2,$3) ON CONFLICT(phone) DO UPDATE SET phone=excluded.phone RETURNING id,phone,role,restaurant",
+  await query(
+    "INSERT INTO accounts(id,phone,created) VALUES($1,$2,$3) ON CONFLICT DO NOTHING",
     [randomUUID(), phone, now],
   );
-  const account = toAccount(row),
+  const account = toAccount(await byPhone(phone)),
     token = randomBytes(32).toString("hex");
   await query(
     "INSERT INTO sessions(token,account_id,expires) VALUES($1,$2,$3)",
@@ -78,11 +86,100 @@ export async function openSession(phone: string, now = Date.now()) {
 }
 export async function readSession(token: string, now = Date.now()) {
   const [row] = await query(
-    "SELECT a.id,a.phone,a.role,a.restaurant FROM sessions s JOIN accounts a ON a.id=s.account_id WHERE s.token=$1 AND s.expires>$2",
+    `SELECT ${columns} FROM sessions t JOIN accounts a ON a.id=t.account_id LEFT JOIN staff_access s ON s.account_id=a.id WHERE t.token=$1 AND t.expires>$2`,
     [hash(token), now],
   );
   return row ? toAccount(row) : null;
 }
 export async function closeSession(token: string) {
   await query("DELETE FROM sessions WHERE token=$1", [hash(token)]);
+}
+// Mots de passe du personnel.
+const derive = promisify(scrypt) as (
+  password: string,
+  salt: string,
+  size: number,
+) => Promise<Buffer>;
+async function seal(password: string) {
+  const salt = randomBytes(16).toString("hex");
+  return salt + ":" + (await derive(password, salt, 32)).toString("hex");
+}
+export const validPassword = (p: unknown): p is string =>
+  typeof p === "string" && p.length >= 10 && p.length <= 200;
+export async function checkPassword(phone: string, password: string) {
+  const row = await byPhone(phone);
+  // Même durée de calcul que le compte existe ou non.
+  const [salt, key] = String(row?.password ?? "x:" + "0".repeat(64)).split(":");
+  const same = timingSafeEqual(
+    await derive(password, salt, 32),
+    Buffer.from(key, "hex"),
+  );
+  return same && !!row?.password && row.role !== "client";
+}
+export async function setPassword(id: string, password: string) {
+  await query("UPDATE staff_access SET password=$1 WHERE account_id=$2", [
+    await seal(password),
+    id,
+  ]);
+  await query("DELETE FROM sessions WHERE account_id=$1", [id]);
+}
+// Attribue un rôle avec un nouveau mot de passe et ferme les sessions ouvertes.
+export async function grant(
+  phone: string,
+  role: Role,
+  restaurant: string | null,
+  password = randomBytes(9).toString("base64url"),
+) {
+  await query(
+    "INSERT INTO accounts(id,phone,created) VALUES($1,$2,$3) ON CONFLICT DO NOTHING",
+    [randomUUID(), phone, Date.now()],
+  );
+  const { id } = await byPhone(phone);
+  await query(
+    "INSERT INTO staff_access(account_id,password,restaurant_id) VALUES($1,$2,$3) ON CONFLICT(account_id) DO UPDATE SET password=excluded.password,restaurant_id=excluded.restaurant_id",
+    [String(id), await seal(password), restaurant],
+  );
+  await query("UPDATE accounts SET role=$1 WHERE id=$2", [role, String(id)]);
+  await query("DELETE FROM sessions WHERE account_id=$1", [String(id)]);
+  return password;
+}
+export async function revoke(id: string) {
+  await query("UPDATE accounts SET role='client' WHERE id=$1", [id]);
+  await query("DELETE FROM staff_access WHERE account_id=$1", [id]);
+  await query("DELETE FROM sessions WHERE account_id=$1", [id]);
+}
+export async function listStaff() {
+  const rows = await query(
+    `SELECT ${columns} FROM accounts a JOIN staff_access s ON s.account_id=a.id WHERE a.role<>'client' ORDER BY a.role,a.phone`,
+  );
+  return rows.map(toAccount);
+}
+// Le lien d'installation ne vaut que tant qu'aucun administrateur n'existe.
+export async function needsSetup() {
+  if (!process.env.SETUP_TOKEN) return false;
+  const rows = await query(
+    "SELECT 1 AS found FROM accounts WHERE role='admin' LIMIT 1",
+  );
+  return !rows.length;
+}
+export const setupMatches = (token: unknown) =>
+  typeof token === "string" &&
+  !!process.env.SETUP_TOKEN &&
+  hash(token) === hash(process.env.SETUP_TOKEN);
+// Compteur par période fixe ; faux une fois le maximum dépassé.
+export async function underLimit(
+  name: string,
+  max: number,
+  minutes: number,
+  now = Date.now(),
+) {
+  const [row] = await query(
+    `INSERT INTO rate_limits(name,hits,expires) VALUES($1,1,$2)
+     ON CONFLICT(name) DO UPDATE SET
+       hits=CASE WHEN rate_limits.expires<=$3 THEN 1 ELSE rate_limits.hits+1 END,
+       expires=CASE WHEN rate_limits.expires<=$3 THEN excluded.expires ELSE rate_limits.expires END
+     RETURNING hits`,
+    [hash(name), now + minutes * MINUTE, now],
+  );
+  return Number(row.hits) <= max;
 }

@@ -1,5 +1,4 @@
 import type { OrderEvent } from "./flow";
-export const restaurants = ["Chez Awa", "Le Maquis", "Chez Fati"];
 export const categories = [
   "Tout",
   "Riz",
@@ -8,69 +7,75 @@ export const categories = [
   "Boissons",
   "Desserts",
 ];
-export const menu = [
-  {
-    name: "Riz gras au poulet",
-    restaurant: 0,
-    price: 2500,
-    category: 1,
-    rating: "4,8",
-  },
-  {
-    name: "Poulet bicyclette",
-    restaurant: 1,
-    price: 4000,
-    category: 2,
-    rating: "4,7",
-  },
-  {
-    name: "Attiéké poisson",
-    restaurant: 2,
-    price: 2000,
-    category: 2,
-    rating: "4,9",
-  },
-  {
-    name: "Pizza pepperoni",
-    restaurant: 1,
-    price: 4500,
-    category: 3,
-    rating: "4,6",
-  },
-  {
-    name: "Jus de bissap",
-    restaurant: 0,
-    price: 500,
-    category: 4,
-    rating: "4,9",
-  },
-  {
-    name: "Gâteau au chocolat",
-    restaurant: 2,
-    price: 1200,
-    category: 5,
-    rating: "4,7",
-  },
-];
-export type Cart = Record<number, number>;
+export type Restaurant = {
+  id: string;
+  name: string;
+  image: string;
+  open: boolean;
+};
+export type Dish = {
+  id: string;
+  restaurant: string;
+  name: string;
+  price: number;
+  category: number;
+  image: string;
+  available: boolean;
+};
+export type Settings = {
+  delivery: number;
+  service: number;
+  eta: string;
+  zones: string[];
+  editor: string;
+  phone: string;
+  email: string;
+  address: string;
+};
+export const defaults: Settings = {
+  delivery: 500,
+  service: 100,
+  eta: "",
+  zones: [
+    "Ouaga 2000",
+    "Koulouba",
+    "Zone du Bois",
+    "Patte d’Oie",
+    "Gounghin",
+    "Dassasgho",
+  ],
+  editor: "",
+  phone: "",
+  email: "",
+  address: "",
+};
+export type Catalog = {
+  restaurants: Restaurant[];
+  dishes: Dish[];
+  settings: Settings;
+};
+export type Cart = Record<string, number>;
 export const money = (n: number) => n.toLocaleString("fr-FR") + " F CFA";
+// Numéro burkinabè, indicatif facultatif : renvoie +226XXXXXXXX ou null.
+export function parsePhone(input: unknown) {
+  if (typeof input !== "string" || input.length > 30) return null;
+  const digits = input
+    .replace(/[\s.\-]/g, "")
+    .replace(/^(\+|00)?226(?=\d{8}$)/, "");
+  return /^\d{8}$/.test(digits) ? "+226" + digits : null;
+}
 export type Benefit = (subtotal: number) => {
   discount: number;
   freeDelivery: boolean;
 };
-export function quote(cart: Cart, benefits: Benefit[] = []) {
-  const lines = Object.entries(cart).map(([key, count]) => {
-    const id = Number(key),
-      dish = menu[id];
-    if (
-      !dish ||
-      String(id) !== key ||
-      !Number.isInteger(count) ||
-      count < 1 ||
-      count > 20
-    )
+export function quote(cart: Cart, catalog: Catalog, benefits: Benefit[] = []) {
+  const lines = Object.entries(cart).map(([id, count]) => {
+    const dish = catalog.dishes.find((d) => d.id === id);
+    if (!dish?.available) throw Error("Plat indisponible");
+    if (!Number.isInteger(count) || count < 1 || count > 20)
       throw Error("Quantité invalide");
-    return { ...dish, id, count };
+    const { name, price, image, restaurant } = dish;
+    return { id, name, price, image, restaurant, count };
   });
   if (new Set(lines.map((l) => l.restaurant)).size > 1)
     throw Error("Un seul restaurant par commande");
@@ -80,8 +85,11 @@ export function quote(cart: Cart, benefits: Benefit[] = []) {
     subtotal,
     offers.reduce((s, b) => s + b.discount, 0),
   );
-  const delivery = subtotal && !offers.some((b) => b.freeDelivery) ? 500 : 0,
-    service = subtotal ? 100 : 0;
+  const delivery =
+      subtotal && !offers.some((b) => b.freeDelivery)
+        ? catalog.settings.delivery
+        : 0,
+    service = subtotal ? catalog.settings.service : 0;
   return {
     lines,
     subtotal,
@@ -91,14 +99,23 @@ export function quote(cart: Cart, benefits: Benefit[] = []) {
     total: subtotal + delivery + service - discount,
   };
 }
+// Retire d'un panier enregistré ce qui n'est plus commandable.
+export function usable(cart: unknown, catalog: Catalog): Cart {
+  try {
+    quote(cart as Cart, catalog);
+    return cart as Cart;
+  } catch {
+    return {};
+  }
+}
 export type Order = ReturnType<typeof quote> & {
   id: string;
+  restaurantName: string;
+  customer: string;
+  phone: string;
   address: string;
   time: number;
 };
 export type TrackedOrder = Order & { events: OrderEvent[] };
-// Vue du personnel : adresse et téléphone selon le rôle et la prise en charge.
-export type StaffOrder = Omit<TrackedOrder, "address"> & {
-  address?: string;
-  phone?: string;
-};
+// Le quartier seul est montré tant que le livreur n'a pas pris la course.
+export const zoneOf = (address: string) => address.split(" · ")[0];

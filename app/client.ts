@@ -11,9 +11,16 @@ export async function api(body?: object, method = "POST", url = "/api/orders") {
         }
       : {},
   );
-  if (!res.ok) throw Error();
+  if (!res.ok) {
+    const data = await res.json().catch(() => null);
+    throw new Refused(data?.error);
+  }
   return res.json();
 }
+class Refused extends Error {}
+// Message du serveur à montrer tel quel, s'il y en a un.
+export const reason = (e: unknown) =>
+  e instanceof Refused && e.message ? e.message : undefined;
 // Recharge les commandes toutes les 5 s tant que la vue est active et visible.
 export function usePolling<T>(
   active: boolean,

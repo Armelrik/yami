@@ -29,3 +29,8 @@ export async function guestId() {
   }
   return hash(token);
 }
+// Sur Vercel, x-real-ip est posé par la plateforme.
+export const clientIp = (req: Request) =>
+  req.headers.get("x-real-ip") ??
+  req.headers.get("x-forwarded-for")?.split(",")[0].trim() ??
+  "local";

@@ -8,16 +8,10 @@ const load = async () => ({
   ...(await import("./store")),
   ...(await import("./db")),
   ...(await import("./core")),
+  ...(await import("./catalog")),
 });
 const phone = "+22670000000",
   MIN = 60000;
-test("numéros burkinabè", async () => {
-  const { parsePhone } = await load();
-  for (const s of ["70 00 00 00", "+226 70000000", "0022670000000"])
-    assert.equal(parsePhone(s), phone);
-  for (const s of ["7000000", "+33612345678", "", null, "7000000a"])
-    assert.equal(parsePhone(s), null);
-});
 test("code à usage unique, limité en essais et en envois", async () => {
   const { createCode, checkCode } = await load();
   const wrong = (c: string) => (c === "000000" ? "000001" : "000000");
@@ -45,54 +39,77 @@ test("session révocable et expirante", async () => {
   await closeSession(token);
   assert.equal(await readSession(token), null);
 });
+test("mots de passe et installation unique", async () => {
+  const s = await load();
+  process.env.SETUP_TOKEN = "jeton";
+  assert.ok(await s.needsSetup());
+  assert.ok(s.setupMatches("jeton") && !s.setupMatches("autre"));
+  await s.grant("+22675000000", "admin", null, "motdepasse-long");
+  assert.ok(!(await s.needsSetup()));
+  assert.ok(await s.checkPassword("+22675000000", "motdepasse-long"));
+  assert.ok(!(await s.checkPassword("+22675000000", "motdepasse-lonG")));
+  assert.ok(!(await s.checkPassword("+22679999999", "")));
+  const { account, token } = await s.openSession("+22675000000");
+  await s.revoke(account.id);
+  assert.equal(await s.readSession(token), null);
+  assert.ok(!(await s.checkPassword("+22675000000", "motdepasse-long")));
+});
+test("limiteur par période", async () => {
+  const { underLimit } = await load();
+  assert.ok(await underLimit("x", 2, 1, 0));
+  assert.ok(await underLimit("x", 2, 1, 1));
+  assert.ok(!(await underLimit("x", 2, 1, 2)));
+  assert.ok(await underLimit("x", 2, 1, MIN));
+});
 test("le personnel ne voit que le nécessaire", async () => {
   const s = await load();
-  const make = async (p: string, role: string, restaurant: number | null) => {
-    const { account } = await s.openSession("+226" + p);
-    await s.query("UPDATE accounts SET role=$1,restaurant=$2 WHERE id=$3", [
-      role,
-      restaurant,
-      account.id,
-    ]);
-    return { ...account, role, restaurant } as typeof account;
+  const make = async (
+    p: string,
+    role: "kitchen" | "courier" | "admin",
+    shop: string | null = null,
+  ) => {
+    await s.grant("+226" + p, role, shop);
+    return (await s.openSession("+226" + p)).account;
   };
-  const client = await make("60000000", "client", null),
-    awa = await make("60000001", "kitchen", 0),
-    maquis = await make("60000002", "kitchen", 1),
-    c1 = await make("60000003", "courier", null),
-    c2 = await make("60000004", "courier", null);
-  const order = async (owner: string) => {
-    const id = crypto.randomUUID();
-    await s.save(owner, {
-      ...s.quote({ 0: 1 }),
-      id,
-      address: "Koulouba · Portail bleu",
-      time: Date.now(),
-    });
-    assert.ok(await s.confirmOrder(owner, id));
-    return id;
-  };
-  const id = await order(client.id);
-  await order("invite");
-  const [seen, ...others] = await s.staffQueue(awa);
-  assert.equal(seen.id, id);
-  assert.equal(others.length, 0);
-  assert.ok(!("address" in seen) && !("phone" in seen));
+  const awa = await make("60000001", "kitchen", "0"),
+    maquis = await make("60000002", "kitchen", "1"),
+    c1 = await make("60000003", "courier"),
+    c2 = await make("60000004", "courier"),
+    admin = await make("60000005", "admin");
+  const catalog = await s.getCatalog(),
+    id = crypto.randomUUID();
+  await s.save("invite", {
+    ...s.quote({ 0: 1 }, catalog),
+    id,
+    restaurantName: "Chez Awa",
+    customer: "Test",
+    phone,
+    address: "Koulouba · Portail bleu",
+    time: Date.now(),
+  });
+  assert.ok(!(await s.confirmOrder("invite", id)), "restaurant fermé");
+  await s.setOpen("0", true);
+  assert.ok(!(await s.confirmOrder("autre", id)));
+  assert.ok(await s.confirmOrder("invite", id));
+  const [seen] = await s.staffQueue(awa);
+  assert.equal(seen.address, "Koulouba");
+  assert.equal(seen.phone, phone);
   assert.equal((await s.staffQueue(maquis)).length, 0);
-  assert.equal((await s.staffQueue(client)).length, 0);
   assert.equal((await s.staffQueue(c1)).length, 0);
+  assert.equal((await s.staffQueue(admin)).length, 1);
   await s.advance(id, 1, { status: "acceptee", at: 1 });
   await s.advance(id, 2, { status: "prete", at: 2 });
   assert.equal((await s.staffQueue(awa)).length, 0);
   const [open] = await s.staffQueue(c1);
-  assert.equal(open.address, "Koulouba");
-  assert.equal(open.phone, undefined);
+  assert.deepEqual([open.address, open.phone], ["Koulouba", ""]);
   assert.ok(await s.takeDelivery(id, c1.id));
   assert.ok(await s.takeDelivery(id, c1.id));
   assert.ok(!(await s.takeDelivery(id, c2.id)));
   const [mine] = await s.staffQueue(c1);
   assert.equal(mine.address, "Koulouba · Portail bleu");
-  assert.equal(mine.phone, client.phone);
   assert.equal(mine.events.length, 2);
   assert.equal((await s.staffQueue(c2)).length, 0);
+  await s.purge(Date.now() + 91 * 1440 * MIN);
+  const [old] = await s.history("invite");
+  assert.deepEqual([old.phone, old.address, old.total], ["", "", 3100]);
 });

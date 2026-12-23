@@ -1,21 +1,25 @@
-import { quote, restaurants } from "../../../lib/core";
+import { parsePhone, quote } from "../../../lib/core";
 import { can } from "../../../lib/access";
+import { getCatalog } from "../../../lib/catalog";
+import { underLimit } from "../../../lib/accounts";
 import {
   advance,
   confirmOrder,
   find,
   history,
+  purge,
   save,
   staffQueue,
   takeDelivery,
 } from "../../../lib/store";
-import { current, moves, type Status } from "../../../lib/flow";
-import { currentAccount, guestId } from "../../../lib/identity";
+import { allowed, current, moves, type Status } from "../../../lib/flow";
+import { clientIp, currentAccount, guestId } from "../../../lib/identity";
 const uuid = /^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
 const isJson = (req: Request) =>
   !!req.headers.get("content-type")?.startsWith("application/json");
-const isStaff = (role?: string) => role === "kitchen" || role === "courier";
-// Chacun agit en client sur ses propres commandes, le personnel compris.
+const fail = (status: number, error: string) =>
+  Response.json({ error }, { status });
+// Chacun est client de ses propres commandes, le personnel compris.
 async function identify() {
   const account = await currentAccount();
   const id = account?.id ?? (await guestId());
@@ -24,45 +28,61 @@ async function identify() {
 export async function GET(req: Request) {
   const { account, client } = await identify();
   const headers = { "Cache-Control": "private, no-store" };
-  if (new URL(req.url).searchParams.get("vue") === "pro" && account)
-    return isStaff(account.role)
+  if (new URL(req.url).searchParams.get("vue") === "pro")
+    return account && account.role !== "client"
       ? Response.json(await staffQueue(account), { headers })
       : new Response(null, { status: 403 });
-  if (!can(client, "history", { owner: client.id }))
-    return new Response(null, { status: 403 });
   return Response.json(await history(client.id), { headers });
 }
 export async function POST(req: Request) {
   if (!isJson(req)) return new Response(null, { status: 415 });
   const { client } = await identify();
-  if (!can(client, "order")) return new Response(null, { status: 403 });
   const input = await req.json().catch(() => null);
-  if (typeof input?.id === "string" && uuid.test(input.id)) {
-    return Response.json({ ok: await confirmOrder(client.id, input.id) });
+  if (!input) return fail(400, "Demande invalide.");
+  if (typeof input.id === "string" && uuid.test(input.id)) {
+    const ok = await confirmOrder(client.id, input.id);
+    if (ok) await purge();
+    return Response.json({ ok });
   }
-  let order;
+  const phone = parsePhone(input.phone);
+  const customer =
+    typeof input.customer === "string" ? input.customer.trim() : "";
+  const address = typeof input.address === "string" ? input.address.trim() : "";
+  if (!phone) return fail(400, "Téléphone invalide : 8 chiffres attendus.");
+  if (customer.length < 2 || customer.length > 80)
+    return fail(400, "Indiquez votre nom.");
+  if (address.length < 4 || address.length > 250)
+    return fail(400, "Précisez l’adresse de livraison.");
+  // Limite par IP large : de nombreux mobiles partagent la même adresse.
+  if (
+    !(await underLimit("order-phone:" + phone, 10, 60)) ||
+    !(await underLimit("order-ip:" + clientIp(req), 100, 60))
+  )
+    return fail(429, "Trop de demandes. Réessayez dans une heure.");
+  const catalog = await getCatalog();
+  let bill;
   try {
-    if (
-      typeof input.address !== "string" ||
-      input.address.trim().length < 4 ||
-      input.address.length > 250
-    )
-      throw Error();
-    order = {
-      ...quote(input.cart),
-      id: crypto.randomUUID(),
-      time: Date.now(),
-      address: input.address,
-    };
-    if (!order.total) throw Error();
+    bill = quote(input.cart, catalog);
+    if (!bill.total) throw Error();
   } catch {
-    return new Response(null, { status: 400 });
+    return fail(409, "Un plat n’est plus disponible. Actualisez la page.");
   }
+  const shop = catalog.restaurants.find(
+    (r) => r.id === bill.lines[0].restaurant,
+  )!;
+  if (!shop.open) return fail(409, shop.name + " est fermé pour le moment.");
+  const order = {
+    ...bill,
+    restaurantName: shop.name,
+    id: crypto.randomUUID(),
+    time: Date.now(),
+    customer,
+    phone,
+    address,
+  };
   await save(client.id, order);
   return Response.json(order);
 }
-// Le personnel agit avec le rôle de son compte, sur les commandes de comptes.
-// Un invité peut simuler tous les rôles, mais sur ses seules commandes.
 export async function PATCH(req: Request) {
   if (!isJson(req)) return new Response(null, { status: 415 });
   const { account, client } = await identify();
@@ -75,40 +95,20 @@ export async function PATCH(req: Request) {
   if (!move || typeof input.id !== "string" || !uuid.test(input.id))
     return new Response(null, { status: 400 });
   const found = await find(input.id);
-  const own = found?.owner === client.id;
-  const working = !!account && isStaff(account.role) && move.role !== "client";
-  if (!found || !(working ? found.byAccount : own))
+  const staff = account && account.role !== "client" ? account : null;
+  if (!found || (!staff && found.owner !== client.id))
     return new Response(null, { status: 404 });
-  const { order } = found;
-  const simulated = !account;
+  // Le personnel non administrateur annule ses achats en tant que client.
   const actor =
-    move.role === "client"
-      ? client
-      : simulated
-        ? {
-            role: move.role,
-            id: client.id,
-            restaurant: restaurants[input.restaurant],
-          }
-        : {
-            role: account.role,
-            id: account.id,
-            restaurant: restaurants[account.restaurant ?? -1],
-          };
-  if (
-    !can(actor, move.action, {
-      owner: found.owner,
-      courier: simulated ? client.id : found.courier,
-      restaurant: restaurants[order.lines[0].restaurant],
-    })
-  )
+    staff && (move.role !== "client" || staff.role === "admin")
+      ? staff
+      : client;
+  if (!can(actor, move.action, found))
     return new Response(null, { status: 403 });
   if (
-    current(order.events) !== move.from ||
-    (working &&
-      move.action === "take" &&
-      !(await takeDelivery(order.id, account.id))) ||
-    !(await advance(order.id, order.events.length + 1, {
+    !allowed(actor.role, current(found.order.events), status) ||
+    (move.action === "take" && !(await takeDelivery(input.id, actor.id))) ||
+    !(await advance(input.id, found.order.events.length + 1, {
       status,
       at: Date.now(),
     }))

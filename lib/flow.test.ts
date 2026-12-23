@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { current, isActive, moves, nextMoves, path } from "./flow";
+import { allowed, current, isActive, moves, nextMoves, path } from "./flow";
 import { can } from "./access";
 const targets = (...args: Parameters<typeof nextMoves>) =>
   nextMoves(...args).map((m) => m.to);
@@ -25,4 +25,10 @@ test("un client n’annule que ses commandes", () => {
   const actor = { role: "client", id: "a" } as const;
   assert.ok(can(actor, "cancel", { owner: "a" }));
   assert.ok(!can(actor, "cancel", { owner: "b" }));
+});
+test("l’administrateur annule une commande en cours, jamais terminée", () => {
+  assert.ok(allowed("admin", "en_route", "annulee"));
+  assert.ok(!allowed("admin", "livree", "annulee"));
+  assert.ok(!allowed("admin", "recue", "livree"));
+  assert.ok(!allowed("client", "acceptee", "annulee"));
 });

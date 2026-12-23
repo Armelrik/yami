@@ -18,7 +18,8 @@ body {
 }
 button,
 input,
-select {
+select,
+textarea {
   font: inherit;
   color: inherit;
   background: none;
@@ -443,6 +444,7 @@ dialog h3 {
   border-radius: 1rem;
 }
 form input,
+textarea,
 select {
   display: block;
   width: 100%;
@@ -547,6 +549,96 @@ main.pro {
   flex: 1;
   height: 3rem;
   font-size: 1.1rem;
+}
+.notice {
+  background: #ffe9b8;
+  border-radius: 0.85rem;
+  padding: 0.8rem 1.1rem;
+  margin: 1.1rem 0 0;
+}
+.shops small {
+  justify-content: center;
+}
+.site {
+  background: #00370e;
+  color: var(--paper);
+  padding: 2.2rem 1.4rem 1.6rem;
+}
+.site > div {
+  max-width: 74rem;
+  margin: auto;
+  display: grid;
+  grid-template-columns: 1.6fr 1fr 1fr 1fr;
+  gap: 1.6rem;
+}
+.site img {
+  width: 6.35rem;
+}
+.site p {
+  font-weight: 650;
+  margin: 0.6rem 0;
+  overflow-wrap: anywhere;
+}
+.site a {
+  display: block;
+  font-weight: 650;
+  padding: 0.3rem 0;
+}
+.site a:hover,
+.prose a {
+  text-decoration: underline;
+}
+.site .end {
+  grid-column: 1/-1;
+  border-top: 1px solid #ffffff33;
+  padding-top: 1rem;
+  margin: 0;
+}
+.prose {
+  font-weight: 600;
+  line-height: 1.55;
+}
+.prose section {
+  scroll-margin-top: 1rem;
+  margin-bottom: 2.5rem;
+}
+.pro form {
+  margin: 0.8rem 0;
+}
+.pro details {
+  background: #fffaf2;
+  border: 1px solid #e8ddca;
+  border-radius: 1rem;
+  padding: 0.9rem 1.1rem;
+  margin-top: 0.8rem;
+}
+.pro summary {
+  margin: 0;
+}
+.pro article img {
+  width: 4rem;
+  height: 4rem;
+  border-radius: 0.8rem;
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+}
+.row > div {
+  flex: 1;
+  min-width: 0;
+}
+fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+.switch[aria-checked="true"] {
+  background: #e5f5d6;
+  border-color: var(--green);
+  color: var(--green);
 }
 @media (max-width: 900px) {
   :root {
@@ -662,6 +754,18 @@ main.pro {
   }
   nav button:first-child {
     color: var(--red);
+  }
+  .site > div {
+    grid-template-columns: 1fr 1fr;
+  }
+  .site > div > :first-child {
+    grid-column: 1/-1;
+  }
+  .home .site {
+    padding-bottom: 6.5rem;
+  }
+  .home main {
+    padding-bottom: 2rem;
   }
   dialog {
     padding: 1rem;

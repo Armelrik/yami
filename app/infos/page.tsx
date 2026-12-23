@@ -1,0 +1,73 @@
+import { getSettings } from "../../lib/catalog";
+import { money } from "../../lib/core";
+import { RETENTION_DAYS } from "../../lib/store";
+import Footer from "../footer";
+import Shell from "../shell";
+export const dynamic = "force-dynamic";
+export const metadata = { title: "Informations • Yami" };
+export default async function Infos() {
+  const s = await getSettings();
+  return (
+    <>
+      <Shell title="Informations">
+        <div className="prose">
+          <section id="commander">
+            <h2>Comment ça marche</h2>
+            <p>
+              Choisissez vos plats dans un restaurant ouvert, indiquez votre
+              nom, votre téléphone et un point de repère, puis validez la
+              commande. Le restaurant peut vous appeler avant de préparer le
+              repas.
+            </p>
+            <p>
+              Livraison : {money(s.delivery)}. Service : {money(s.service)}. Le
+              total est affiché avant validation et se règle en espèces au
+              livreur.
+            </p>
+            <p>Quartiers livrés : {s.zones.join(", ")}.</p>
+            <p>
+              Suivez l’avancement dans « Mes commandes », depuis le navigateur
+              utilisé pour commander. L’annulation est possible tant que le
+              restaurant n’a pas accepté.
+            </p>
+          </section>
+          <section id="mentions">
+            <h2>Mentions légales</h2>
+            <p>
+              Éditeur : {s.editor || "Yami"}
+              {s.address && ", " + s.address}.
+            </p>
+            {(s.phone || s.email) && (
+              <p>Contact : {[s.phone, s.email].filter(Boolean).join(" · ")}.</p>
+            )}
+            <p>
+              Hébergement : Vercel Inc. (site) et Neon (base de données, région
+              de Francfort).
+            </p>
+          </section>
+          <section id="confidentialite">
+            <h2>Confidentialité</h2>
+            <p>
+              Pour livrer une commande, Yami enregistre votre nom, votre
+              téléphone, votre adresse ou position et le contenu du panier. Le
+              restaurant voit votre nom, votre téléphone et votre quartier. Le
+              livreur qui prend la course voit aussi votre point de repère.
+              L’équipe de Yami a accès à l’ensemble de la commande.
+            </p>
+            <p>
+              Le nom, le téléphone et l’adresse sont destinés à être effacés{" "}
+              {RETENTION_DAYS} jours après la commande. Ils ne servent ni à la
+              publicité ni à la revente.
+            </p>
+            <p>
+              Un cookie strictement nécessaire relie vos commandes à votre
+              navigateur pendant 30 jours. Votre panier, vos favoris et vos
+              coordonnées de livraison sont aussi conservés sur votre appareil.
+            </p>
+          </section>
+        </div>
+      </Shell>
+      <Footer settings={s} />
+    </>
+  );
+}

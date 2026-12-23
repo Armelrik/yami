@@ -11,7 +11,7 @@ const schema = await readFile(
   new URL("../schema.sql", import.meta.url),
   "utf8",
 );
-// schema.sql ne contient que des instructions DDL simples.
+// schema.sql ne contient que des instructions simples, sans « ; » dans les textes.
 const commands = schema
   .split(";")
   .map((s) => s.trim())
@@ -20,14 +20,12 @@ try {
   const sql = neon(process.env.DATABASE_URL);
   await sql.transaction([
     ...commands.map((command) => sql.query(command)),
-    sql`SELECT id, owner, payload, created, confirmed FROM demo_orders LIMIT 0`,
-    sql`SELECT order_id, step, status, at FROM demo_events LIMIT 0`,
-    sql`SELECT id, phone, role, restaurant, created FROM accounts LIMIT 0`,
-    sql`SELECT token, account_id, expires FROM sessions LIMIT 0`,
-    sql`SELECT phone, code, expires, attempts, sent, window_start, window_count FROM login_codes LIMIT 0`,
-    sql`SELECT order_id, courier FROM demo_deliveries LIMIT 0`,
+    sql`SELECT id, owner, restaurant, customer, phone, address, payload, created, confirmed FROM orders LIMIT 0`,
+    sql`SELECT order_id, step, status, at FROM order_events LIMIT 0`,
+    sql`SELECT account_id, password, restaurant_id FROM staff_access LIMIT 0`,
+    sql`SELECT id, restaurant, name, price, category, image, available, archived FROM dishes LIMIT 0`,
   ]);
-  console.log("Schéma des commandes vérifié.");
+  console.log("Schéma vérifié.");
 } catch {
   console.error(
     "Échec de l’initialisation Neon. Vérifiez la connexion et les droits sur le schéma.",

@@ -59,10 +59,17 @@ export const moves: Partial<Record<Status, Move>> = {
 };
 export const current = (events: OrderEvent[]): Status =>
   events.at(-1)?.status ?? "recue";
-export function nextMoves(status: Status, role: Role) {
-  return (Object.entries(moves) as [Status, Move][])
-    .filter(([, m]) => m.from === status && m.role === role)
-    .map(([to, m]) => ({ to, label: m.label }));
-}
 export const isActive = (status: Status) =>
   Object.values(moves).some((m) => m.from === status);
+// L'administrateur peut tout faire avancer, et annuler une commande en cours.
+export function allowed(role: Role, from: Status, to: Status) {
+  const move = moves[to];
+  if (!move) return false;
+  if (role === "admin" && to === "annulee") return isActive(from);
+  return move.from === from && (role === "admin" || move.role === role);
+}
+export function nextMoves(status: Status, role: Role) {
+  return (Object.entries(moves) as [Status, Move][])
+    .filter(([to]) => allowed(role, status, to))
+    .map(([to, m]) => ({ to, label: m.label }));
+}
