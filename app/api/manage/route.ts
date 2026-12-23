@@ -64,6 +64,7 @@ export async function POST(req: Request) {
   }
   if (!can(me, "admin")) return new Response(null, { status: 403 });
   const name = text(input.name, 80);
+  const description = text(input.description, 300) ?? "";
   let image: string | undefined;
   if (input.action === "restaurant" || input.action === "dish") {
     if (!name) return fail(400, "Le nom est obligatoire.");
@@ -92,7 +93,13 @@ export async function POST(req: Request) {
   }
   switch (input.action) {
     case "restaurant":
-      await saveRestaurant({ id: shop?.id, name: name!, image });
+      await saveRestaurant({
+        id: shop?.id,
+        name: name!,
+        zone: text(input.zone, 60) ?? "",
+        description,
+        image,
+      });
       return ok;
     case "dish":
       await saveDish({
@@ -101,6 +108,7 @@ export async function POST(req: Request) {
         price: price!,
         category: input.category,
         restaurant: input.restaurant,
+        description,
         image,
       });
       return ok;

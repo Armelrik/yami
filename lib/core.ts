@@ -6,11 +6,16 @@ export const categories = [
   "Pizza",
   "Boissons",
   "Desserts",
+  "Plats du pays",
+  "Burgers",
+  "Petit-déj",
 ];
 export type Restaurant = {
   id: string;
   name: string;
   image: string;
+  zone: string;
+  description: string;
   open: boolean;
 };
 export type Dish = {
@@ -20,6 +25,7 @@ export type Dish = {
   price: number;
   category: number;
   image: string;
+  description: string;
   available: boolean;
 };
 export type Settings = {
@@ -74,8 +80,8 @@ export function quote(cart: Cart, catalog: Catalog, benefits: Benefit[] = []) {
     if (!dish?.available) throw Error("Plat indisponible");
     if (!Number.isInteger(count) || count < 1 || count > 20)
       throw Error("Quantité invalide");
-    const { name, price, image, restaurant } = dish;
-    return { id, name, price, image, restaurant, count };
+    const { name, price, image, restaurant, category } = dish;
+    return { id, name, price, image, category, restaurant, count };
   });
   if (new Set(lines.map((l) => l.restaurant)).size > 1)
     throw Error("Un seul restaurant par commande");

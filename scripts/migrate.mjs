@@ -23,7 +23,7 @@ try {
     sql`SELECT id, owner, restaurant, customer, phone, address, payload, created, confirmed FROM orders LIMIT 0`,
     sql`SELECT order_id, step, status, at FROM order_events LIMIT 0`,
     sql`SELECT account_id, password, restaurant_id FROM staff_access LIMIT 0`,
-    sql`SELECT id, restaurant, name, price, category, image, available, archived FROM dishes LIMIT 0`,
+    sql`SELECT id, restaurant, name, price, category, image, available, archived, description FROM dishes LIMIT 0`,
   ]);
   console.log("Schéma vérifié.");
 } catch {

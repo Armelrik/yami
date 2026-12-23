@@ -9,7 +9,19 @@ function local() {
     const file = process.env.YAMI_DB || ".data/demo.db";
     if (file === ".data/demo.db") mkdirSync(".data", { recursive: true });
     db = new DatabaseSync(file);
-    db.exec(readFileSync("schema.sql", "utf8"));
+    // SQLite ignore ADD COLUMN IF NOT EXISTS : la colonne est ajoutée si besoin.
+    for (const command of readFileSync("schema.sql", "utf8").split(";")) {
+      const column = command.match(
+        /ALTER TABLE (\w+) ADD COLUMN IF NOT EXISTS (\w+)/,
+      );
+      if (!column) db.exec(command);
+      else if (
+        !db
+          .prepare("SELECT 1 FROM pragma_table_info(?) WHERE name=?")
+          .get(column[1], column[2])
+      )
+        db.exec(command.replace("IF NOT EXISTS ", ""));
+    }
   }
   return db;
 }

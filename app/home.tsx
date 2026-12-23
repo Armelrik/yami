@@ -31,6 +31,7 @@ import {
 import { current, labels, nextMoves } from "../lib/flow";
 import { api, reason, usePolling } from "./client";
 import AccountBox, { useAccount } from "./account";
+import Picture from "./picture";
 import Timeline from "./timeline";
 const normalize = (s: string) =>
   s
@@ -39,16 +40,24 @@ const normalize = (s: string) =>
     .replace(/[\u0300-\u036f]/g, "");
 export default function Home({
   catalog,
+  focus,
   footer,
 }: {
   catalog: Catalog;
+  focus?: string;
   footer: ReactNode;
 }) {
-  const { restaurants, dishes, settings } = catalog;
+  const { dishes, settings } = catalog;
+  // Les restaurants ouverts passent devant.
+  const restaurants = [...catalog.restaurants].sort(
+    (a, b) => Number(b.open) - Number(a.open),
+  );
+  const page = restaurants.find((r) => r.id === focus);
   const [cart, setCart] = useState<Cart>({}),
     [favorites, fav] = useState<string[]>([]),
     [query, search] = useState(""),
     [category, filter] = useState(0),
+    [all, expand] = useState(false),
     [panel, show] = useState(""),
     [selected, select] = useState(""),
     [address, locate] = useState(["", ""]),
@@ -162,13 +171,28 @@ export default function Home({
   }
   const nameOf = (id: string) => restaurants.find((r) => r.id === id)?.name;
   const isOpen = (id: string) => restaurants.find((r) => r.id === id)?.open;
-  const matches = dishes.filter(
+  const listed = dishes
+    .filter((d) => !page || d.restaurant === page.id)
+    .sort(
+      (a, b) =>
+        Number(!!isOpen(b.restaurant) && b.available) -
+        Number(!!isOpen(a.restaurant) && a.available),
+    );
+  const matches = listed.filter(
     (d) =>
       (!category || d.category === category) &&
       normalize(d.name + " " + nameOf(d.restaurant)).includes(
         normalize(query.trim()),
       ),
   );
+  const short = !page && !query && !category && !all && matches.length > 9;
+  const home = () => {
+    if (page) location.href = "/";
+    else {
+      browse();
+      window.scrollTo(0, 0);
+    }
+  };
   function totals(b: ReturnType<typeof quote>) {
     return (
       <div className="totals">
@@ -197,7 +221,7 @@ export default function Home({
           <h3>{shop.name}</h3>
           {bill.lines.map((l) => (
             <div className="line" key={l.id}>
-              <img src={l.image} alt="" />
+              <Picture src={l.image} category={l.category} />
               <div>
                 <strong>{l.name}</strong>
                 <div className="amount">
@@ -268,13 +292,7 @@ export default function Home({
     <>
       <header>
         <div className="bar">
-          <button
-            className="brand"
-            onClick={() => {
-              browse();
-              window.scrollTo(0, 0);
-            }}
-          >
+          <button className="brand" onClick={home}>
             <img src="/yami.svg" alt="Yami" />
           </button>
           <button
@@ -312,31 +330,62 @@ export default function Home({
       </header>
       <main>
         <section>
-          <div className="hero">
-            <h1>Une envie ? Yami !</h1>Vos plats préférés, livrés à Ouaga.
-            <button
-              className="red"
-              onClick={() => {
-                browse();
-                scroll();
-              }}
-            >
-              Voir les plats
-            </button>
-          </div>
-          <div className="filters">
-            {categories.map((c, i) => (
+          {page ? (
+            <div className="shop">
+              <Picture src={page.image} />
+              <div>
+                <h1>{page.name}</h1>
+                {page.zone && (
+                  <p>
+                    <MapPin /> {page.zone}
+                  </p>
+                )}
+                {page.description && <p>{page.description}</p>}
+                <strong>{page.open ? "Ouvert" : "Fermé pour le moment"}</strong>
+              </div>
+            </div>
+          ) : (
+            <div className="hero">
+              <h1>Une envie ? Yami !</h1>Vos plats préférés, livrés à Ouaga.
               <button
-                key={c}
-                className={category === i ? "active" : ""}
-                onClick={() => browse("", i)}
+                className="red"
+                onClick={() => {
+                  browse();
+                  scroll();
+                }}
               >
-                <img alt="" src={"/" + [10, 0, 1, 3, 4, 5][i] + ".webp"} />
-                {c}
+                Voir les plats
               </button>
-            ))}
+            </div>
+          )}
+          <div className="filters">
+            {categories.map(
+              (c, i) =>
+                (!i || listed.some((d) => d.category === i)) && (
+                  <button
+                    key={c}
+                    className={category === i ? "active" : ""}
+                    onClick={() => browse("", i)}
+                  >
+                    <Picture
+                      src={
+                        [
+                          "/10.webp",
+                          "/0.webp",
+                          "/1.webp",
+                          "/3.webp",
+                          "/4.webp",
+                          "/5.webp",
+                        ][i] ?? ""
+                      }
+                      category={i}
+                    />
+                    {c}
+                  </button>
+                ),
+            )}
           </div>
-          {!restaurants.some((r) => r.open) && (
+          {!page && !restaurants.some((r) => r.open) && (
             <p className="notice" role="status">
               Nos restaurants sont fermés pour le moment. Parcourez la carte,
               les commandes rouvriront bientôt.
@@ -347,10 +396,12 @@ export default function Home({
               ? "Résultats"
               : category
                 ? categories[category]
-                : "Plats du jour"}
+                : page
+                  ? "La carte"
+                  : "Nos plats"}
           </h2>
           <div className="grid">
-            {matches.map((d) => (
+            {(short ? matches.slice(0, 9) : matches).map((d) => (
               <article key={d.id}>
                 <button
                   className="dish"
@@ -359,10 +410,10 @@ export default function Home({
                     show("Détail du plat");
                   }}
                 >
-                  <img src={d.image} alt="" />
+                  <Picture src={d.image} category={d.category} />
                   <strong>{d.name}</strong>
                   <small>
-                    {nameOf(d.restaurant)}
+                    {page ? categories[d.category] : nameOf(d.restaurant)}
                     {!isOpen(d.restaurant)
                       ? " · Fermé"
                       : !d.available && " · Épuisé"}
@@ -394,42 +445,41 @@ export default function Home({
               </article>
             ))}
           </div>
+          {short && (
+            <button className="ghost more" onClick={() => expand(true)}>
+              Voir les {matches.length} plats
+            </button>
+          )}
           {!matches.length && (
             <p>
               Aucun plat trouvé.{" "}
               <button onClick={() => browse()}>Tout afficher</button>
             </p>
           )}
-          <h2>Nos restaurants</h2>
+          {!page && <h2>Nos restaurants</h2>}
         </section>
         <aside>
           {basket}
           {!panel && error}
         </aside>
-        <div className="grid shops">
-          {restaurants.map(({ id, name, image, open }) => (
-            <button
-              key={id}
-              onClick={() => {
-                browse(name);
-                scroll();
-              }}
-            >
-              <img src={image} alt="" />
-              {name}
-              <small>{open ? "Ouvert" : "Fermé"}</small>
-            </button>
-          ))}
-        </div>
+        {!page && (
+          <div className="grid shops">
+            {restaurants.map(({ id, name, image, zone, open }) => (
+              <a key={id} href={"/restaurant/" + id}>
+                <Picture src={image} />
+                {name}
+                <small>
+                  {open ? "Ouvert" : "Fermé"}
+                  {zone && " · " + zone}
+                </small>
+              </a>
+            ))}
+          </div>
+        )}
       </main>
       {footer}
       <nav>
-        <button
-          onClick={() => {
-            browse();
-            window.scrollTo(0, 0);
-          }}
-        >
+        <button onClick={home}>
           <House />
           Accueil
         </button>
@@ -462,8 +512,13 @@ export default function Home({
         {panel === "Mon panier" ? basket : <h3>{panel}</h3>}
         {panel === "Détail du plat" && dish && (
           <>
-            <img className="detail" src={dish.image} alt="" />
+            <Picture
+              className="detail"
+              src={dish.image}
+              category={dish.category}
+            />
             <strong>{dish.name}</strong>
+            {dish.description && <p>{dish.description}</p>}
             <p>
               {nameOf(dish.restaurant)}
               {settings.eta && " · " + settings.eta}

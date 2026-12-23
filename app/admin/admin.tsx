@@ -17,6 +17,7 @@ import AccountBox, {
   type Me,
 } from "../account";
 import { api, usePolling } from "../client";
+import Picture from "../picture";
 import Shell from "../shell";
 type Data = Catalog & { staff: (Me & { id: string })[] };
 type Send = (body: object) => Promise<any>;
@@ -185,6 +186,18 @@ function useItemForm(
   };
   return { submit, alert: error && <p role="alert">{error}</p> };
 }
+const Description = ({ value }: { value?: string }) => (
+  <>
+    Description
+    <textarea
+      name="description"
+      aria-label="Description"
+      rows={2}
+      maxLength={300}
+      defaultValue={value}
+    />
+  </>
+);
 const Photo = () => (
   <>
     Photo
@@ -202,7 +215,13 @@ function RestaurantForm({
 }) {
   const { submit, alert } = useItemForm(
     run,
-    (f) => ({ action: "restaurant", id: value?.id, name: f.get("name") }),
+    (f) => ({
+      action: "restaurant",
+      id: value?.id,
+      name: f.get("name"),
+      zone: f.get("zone"),
+      description: f.get("description"),
+    }),
     done,
   );
   return (
@@ -215,6 +234,14 @@ function RestaurantForm({
         maxLength={80}
         defaultValue={value?.name}
       />
+      Quartier
+      <input
+        name="zone"
+        aria-label="Quartier du restaurant"
+        maxLength={60}
+        defaultValue={value?.zone}
+      />
+      <Description value={value?.description} />
       <Photo />
       <button className="cta">Enregistrer</button>
       {alert}
@@ -241,6 +268,7 @@ function DishForm({
       name: f.get("name"),
       price: Number(f.get("price")),
       category: Number(f.get("category")),
+      description: f.get("description"),
     }),
     done,
   );
@@ -276,6 +304,7 @@ function DishForm({
           </option>
         ))}
       </select>
+      <Description value={value?.description} />
       <Photo />
       <button className="cta">Enregistrer</button>
       {alert}
@@ -327,7 +356,7 @@ function Menu({ data, run }: { data: Data; run: Send }) {
             .map((d) => (
               <article key={d.id}>
                 <div className="row">
-                  <img src={d.image} alt="" />
+                  <Picture src={d.image} category={d.category} />
                   <div>
                     <strong>{d.name}</strong>
                     {money(d.price)} · {categories[d.category]}

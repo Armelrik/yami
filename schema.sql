@@ -49,6 +49,9 @@ CREATE TABLE IF NOT EXISTS deliveries(
  order_id text PRIMARY KEY REFERENCES orders(id) ON DELETE CASCADE,
  courier text NOT NULL REFERENCES accounts(id)
 );
+ALTER TABLE restaurants ADD COLUMN IF NOT EXISTS description text;
+ALTER TABLE restaurants ADD COLUMN IF NOT EXISTS zone text;
+ALTER TABLE dishes ADD COLUMN IF NOT EXISTS description text;
 INSERT INTO restaurants(id,name,image,created) VALUES
  ('0','Chez Awa','/6.webp',0),('1','Le Maquis','/7.webp',1),('2','Chez Fati','/8.webp',2)
 ON CONFLICT DO NOTHING;
@@ -60,3 +63,46 @@ INSERT INTO dishes(id,restaurant,name,price,category,image,created) VALUES
  ('4','0','Jus de bissap',500,4,'/4.webp',4),
  ('5','2','Gâteau au chocolat',1200,5,'/5.webp',5)
 ON CONFLICT DO NOTHING;
+INSERT INTO restaurants(id,name,image,created,zone,description) VALUES
+ ('3','Chez Mariam','',3,'Koulouba','Tô, sauces et plats du pays mijotés chaque matin.'),
+ ('4','Le Coin Braisé','',4,'Gounghin','Viandes et poissons braisés au charbon, accompagnements maison.'),
+ ('5','Burger du Faso','',5,'Zone du Bois','Burgers, sandwichs et frites à partager.'),
+ ('6','La Pause Fraîche','',6,'Ouaga 2000','Petits-déjeuners, jus pressés et douceurs lactées.'),
+ ('7','Pizza Karité','',7,'Patte d’Oie','Pizzas garnies à la commande.')
+ON CONFLICT DO NOTHING;
+INSERT INTO dishes(id,restaurant,name,price,category,image,created,description) VALUES
+ ('6','3','Tô sauce gombo',1000,6,'',6,'Pâte de maïs, sauce gombo et viande de bœuf.'),
+ ('7','3','Tô sauce oseille',1000,6,'',7,'Pâte de mil, feuilles d’oseille et poisson fumé.'),
+ ('8','3','Babenda',1200,6,'',8,'Feuilles, riz concassé, arachide et soumbala.'),
+ ('9','3','Ragoût d’igname',1500,6,'',9,'Igname, tomate, légumes et bœuf.'),
+ ('10','3','Riz sauce arachide',1200,1,'',10,'Riz blanc, sauce arachide et bœuf.'),
+ ('11','3','Haricots et riz',800,1,'',11,'Benga, riz, huile et oignons.'),
+ ('12','4','Poulet braisé entier',6000,2,'',12,'Poulet mariné, oignons, tomate et piment à part.'),
+ ('13','4','Carpe braisée',4500,2,'',13,'Carpe entière, attiéké et crudités.'),
+ ('14','4','Brochettes de bœuf',1500,2,'',14,'Cinq brochettes, oignons et épices.'),
+ ('15','4','Mouton au four',3500,2,'',15,'Portion de mouton, oignons et moutarde.'),
+ ('16','4','Alloco',1000,2,'',16,'Bananes plantains frites et sauce tomate pimentée.'),
+ ('17','4','Jus de gingembre maison',700,4,'',17,'Gingembre, citron et sucre de canne.'),
+ ('18','5','Burger bœuf classique',2500,7,'',18,'Bœuf, fromage, salade, tomate et oignon.'),
+ ('19','5','Burger poulet croustillant',2800,7,'',19,'Poulet pané, fromage, salade et sauce maison.'),
+ ('20','5','Sandwich poulet avocat',2000,7,'',20,'Pain, poulet, avocat et tomate.'),
+ ('21','5','Chawarma bœuf',2000,7,'',21,'Galette, bœuf, crudités et sauce à l’ail.'),
+ ('22','5','Frites',1000,7,'',22,'Pommes de terre frites, sauce au choix.'),
+ ('23','6','Omelette et pain',1000,8,'',23,'Deux œufs, oignon, tomate et pain.'),
+ ('24','6','Bouillie de petit mil',600,8,'',24,'Petit mil, sucre et citron.'),
+ ('25','6','Galettes de mil',500,8,'',25,'Portion de cinq galettes sucrées.'),
+ ('26','6','Dégué',800,5,'',26,'Yaourt, couscous de mil et sucre.'),
+ ('27','6','Salade de fruits',1200,5,'',27,'Fruits frais de saison.'),
+ ('28','6','Jus de gingembre',500,4,'',28,'Gingembre, ananas et citron.'),
+ ('29','6','Jus de tamarin',500,4,'',29,'Tamarin et sucre.'),
+ ('30','7','Pizza margherita',3500,3,'',30,'Tomate, mozzarella et basilic.'),
+ ('31','7','Pizza poulet braisé',5000,3,'',31,'Poulet, poivron, oignon et mozzarella.'),
+ ('32','7','Pizza végétarienne',4000,3,'',32,'Tomate, poivron, oignon, olives et mozzarella.'),
+ ('33','7','Pizza thon',4500,3,'',33,'Thon, oignon, olives et mozzarella.')
+ON CONFLICT DO NOTHING;
+UPDATE dishes SET description='Riz à la tomate, cuisse de poulet et oignons.' WHERE id='0' AND name='Riz gras au poulet' AND description IS NULL;
+UPDATE dishes SET description='Poulet fermier grillé, oignons et crudités.' WHERE id='1' AND name='Poulet bicyclette' AND description IS NULL;
+UPDATE dishes SET description='Semoule de manioc, poisson grillé et tomates.' WHERE id='2' AND name='Attiéké poisson' AND description IS NULL;
+UPDATE dishes SET description='Tomate, mozzarella et pepperoni.' WHERE id='3' AND name='Pizza pepperoni' AND description IS NULL;
+UPDATE dishes SET description='Fleurs d’hibiscus, menthe et sucre.' WHERE id='4' AND name='Jus de bissap' AND description IS NULL;
+UPDATE dishes SET description='Part de gâteau au chocolat et noisettes.' WHERE id='5' AND name='Gâteau au chocolat' AND description IS NULL;

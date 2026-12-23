@@ -8,7 +8,7 @@ export async function getSettings() {
 export async function getCatalog(): Promise<Catalog> {
   const [restaurants, dishes, settings] = await Promise.all([
     query(
-      "SELECT id,name,image,is_open FROM restaurants WHERE archived=0 ORDER BY created,id",
+      "SELECT id,name,image,zone,description,is_open FROM restaurants WHERE archived=0 ORDER BY created,id",
     ),
     query(
       "SELECT d.* FROM dishes d JOIN restaurants r ON r.id=d.restaurant WHERE d.archived=0 AND r.archived=0 ORDER BY d.created,d.id",
@@ -20,6 +20,8 @@ export async function getCatalog(): Promise<Catalog> {
       id: String(r.id),
       name: String(r.name),
       image: String(r.image),
+      zone: String(r.zone ?? ""),
+      description: String(r.description ?? ""),
       open: Number(r.is_open) === 1,
     })),
     dishes: dishes.map((d) => ({
@@ -29,6 +31,7 @@ export async function getCatalog(): Promise<Catalog> {
       price: Number(d.price),
       category: Number(d.category),
       image: String(d.image),
+      description: String(d.description ?? ""),
       available: Number(d.available) === 1,
     })),
     settings,
@@ -41,40 +44,49 @@ export async function saveSettings(value: object) {
   );
 }
 export async function saveRestaurant(
-  r: Pick<Restaurant, "name"> & { id?: string; image?: string },
-) {
-  if (r.id)
-    await query(
-      "UPDATE restaurants SET name=$1,image=coalesce($2,image) WHERE id=$3",
-      [r.name, r.image ?? null, r.id],
-    );
-  else
-    await query(
-      "INSERT INTO restaurants(id,name,image,created) VALUES($1,$2,$3,$4)",
-      [randomUUID(), r.name, r.image ?? "/6.webp", Date.now()],
-    );
-}
-export async function saveDish(
-  d: Pick<Dish, "name" | "price" | "category" | "restaurant"> & {
+  r: Pick<Restaurant, "name" | "zone" | "description"> & {
     id?: string;
     image?: string;
   },
 ) {
-  if (d.id)
+  if (r.id)
     await query(
-      "UPDATE dishes SET name=$1,price=$2,category=$3,restaurant=$4,image=coalesce($5,image) WHERE id=$6",
-      [d.name, d.price, d.category, d.restaurant, d.image ?? null, d.id],
+      "UPDATE restaurants SET name=$1,zone=$2,description=$3,image=coalesce($4,image) WHERE id=$5",
+      [r.name, r.zone, r.description, r.image ?? null, r.id],
     );
   else
     await query(
-      "INSERT INTO dishes(id,name,price,category,restaurant,image,created) VALUES($1,$2,$3,$4,$5,$6,$7)",
+      "INSERT INTO restaurants(id,name,zone,description,image,created) VALUES($1,$2,$3,$4,$5,$6)",
+      [randomUUID(), r.name, r.zone, r.description, r.image ?? "", Date.now()],
+    );
+}
+export async function saveDish(
+  d: Omit<Dish, "id" | "image" | "available"> & { id?: string; image?: string },
+) {
+  if (d.id)
+    await query(
+      "UPDATE dishes SET name=$1,price=$2,category=$3,restaurant=$4,description=$5,image=coalesce($6,image) WHERE id=$7",
+      [
+        d.name,
+        d.price,
+        d.category,
+        d.restaurant,
+        d.description,
+        d.image ?? null,
+        d.id,
+      ],
+    );
+  else
+    await query(
+      "INSERT INTO dishes(id,name,price,category,restaurant,description,image,created) VALUES($1,$2,$3,$4,$5,$6,$7,$8)",
       [
         randomUUID(),
         d.name,
         d.price,
         d.category,
         d.restaurant,
-        d.image ?? "/10.webp",
+        d.description,
+        d.image ?? "",
         Date.now(),
       ],
     );

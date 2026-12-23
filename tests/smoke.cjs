@@ -70,6 +70,7 @@ const PASSWORD = "motdepasse-test";
       .filter({ visible: true });
     await form.getByLabel("Nom du plat").fill("Brochettes de test");
     await form.getByLabel("Prix").fill("1500");
+    await form.getByLabel("Description").fill("Trois brochettes.");
     await form.getByLabel("Photo").setInputFiles("public/2.webp");
     await form.getByText("Enregistrer").click();
     const added = admin
@@ -87,6 +88,12 @@ const PASSWORD = "motdepasse-test";
       if (await client.getByRole("button", { name: "Ajouter Riz" }).isEnabled())
         throw Error("Commande possible dans un restaurant fermé");
       await client.shot("accueil" + width);
+      await client.tap(/^Voir les \d+ plats/);
+      await client.getByRole("link", { name: /Le Maquis/ }).click();
+      await client.getByRole("heading", { name: "La carte" }).waitFor();
+      if (await client.getByText("Riz gras au poulet").count())
+        throw Error("Plat d’un autre restaurant sur la page");
+      await client.shot("restaurant" + width);
       await client.tap("Ajouter Brochettes");
       if (width < 900) await client.tap("Panier");
       await client.tap("Commander");
