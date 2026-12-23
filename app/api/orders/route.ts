@@ -10,6 +10,7 @@ async function demoClient() {
     token = randomBytes(32).toString("hex");
     jar.set("yami_demo", token, {
       httpOnly: true,
+      secure: process.env.VERCEL === "1",
       sameSite: "strict",
       maxAge: 86400 * 30,
       path: "/",

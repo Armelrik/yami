@@ -4,6 +4,7 @@ import { readFileSync, mkdirSync } from "node:fs";
 import type { Order } from "./core";
 let db: DatabaseSync;
 function local() {
+  if (process.env.VERCEL) throw new Error("DATABASE_URL requise sur Vercel");
   if (!db) {
     mkdirSync(".data", { recursive: true });
     db = new DatabaseSync(".data/demo.db");

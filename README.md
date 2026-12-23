@@ -13,3 +13,9 @@ Sans DATABASE_URL, le serveur initialise SQLite dans .data. Pour Neon, exécuter
 ## Périmètre
 
 Le catalogue et le barème fixe de la maquette résident dans lib/core.ts. Le premier panier contient un riz gras. Les avantages peuvent être composés via Benefit. Les commandes de simulation sont isolées par cookie de navigateur. Les droits dans lib/access.ts préparent les rôles métier. Aucune identité vérifiée, transaction, affectation de livreur ou notification externe. Avant production, intégrer la vérification SMS, les comptes et leurs habilitations, le catalogue réel, la desserte et les frais routiers, puis les flux de paiement et de livraison.
+
+## Déploiement Vercel
+
+Importer Armelrik/yami (main) avec le preset Next.js et Node 24. Configurer DATABASE_URL côté serveur avec la chaîne PostgreSQL Neon TLS de Yami. Isoler les prévisualisations sur une autre branche Neon. Ne jamais utiliser un préfixe NEXT_PUBLIC_ pour cette variable.
+
+La commande Vercel `npm run vercel-build` initialise et vérifie le schéma dans une transaction avant compilation. La connexion doit permettre la création de tables et d’index. En local, `npm run db:init` lit également .env.local. Les commandes SQLite locales ne sont pas transférées.
