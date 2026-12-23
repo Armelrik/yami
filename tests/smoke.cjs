@@ -1,0 +1,31 @@
+const { chromium } = require("playwright-core");
+(async () => {
+  let b = await chromium.launch({
+    executablePath: process.env.CHROMIUM || "/usr/bin/chromium",
+    args: ["--no-sandbox"],
+  });
+  try {
+    for (let width of [1536, 390]) {
+      let p = await b.newPage({ viewport: { width, height: 1024 } });
+      p.setDefaultTimeout(10000);
+      p.on("pageerror", console.log);
+      await p.goto("http://localhost:3000", { waitUntil: "networkidle" });
+      const click = (name) => p.getByRole("button", { name }).first().click();
+      await click("Ajouter Poulet");
+      await click("Remplacer");
+      if (width < 900) await click("Panier");
+      await click("Augmenter");
+      await p
+        .getByText("8 600 F CFA")
+        .filter({ visible: true })
+        .first()
+        .waitFor();
+      await click("Commander");
+      await click("Confirmer la simulation");
+      await p.getByText(/Simulation confirmée/).waitFor();
+      console.log(width, "ok");
+    }
+  } finally {
+    await b.close();
+  }
+})();

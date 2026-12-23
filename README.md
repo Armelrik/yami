@@ -1,0 +1,15 @@
+# Yami
+
+Site Next.js de démonstration pour Ouagadougou. Utiliser Node.js 24 et npm.
+
+- Installer avec `npm ci`, puis démarrer avec `npm run dev`.
+- Exécuter `npm test` et `npm run build`. Lancer la compilation avec `npm start`.
+- Sur une instance locale de test au port 3000, exécuter `node tests/smoke.cjs` avec Chromium installé (chemin configurable via CHROMIUM). Ce parcours crée deux commandes de démonstration.
+
+## Données
+
+Sans DATABASE_URL, le serveur initialise SQLite dans .data. Pour Neon, exécuter schema.sql sur une branche de développement puis renseigner DATABASE_URL dans .env.local côté serveur et redémarrer. Les deux bases sont indépendantes. Les commandes et les devis contiennent le repère fourni, éventuellement des coordonnées GPS. Utiliser des données fictives et prévoir une politique de purge avant tout test public.
+
+## Périmètre
+
+Le catalogue et le barème fixe de la maquette résident dans lib/core.ts. Le premier panier contient un riz gras. Les avantages peuvent être composés via Benefit. Les commandes de simulation sont isolées par cookie de navigateur. Les droits dans lib/access.ts préparent les rôles métier. Aucune identité vérifiée, transaction, affectation de livreur ou notification externe. Avant production, intégrer la vérification SMS, les comptes et leurs habilitations, le catalogue réel, la desserte et les frais routiers, puis les flux de paiement et de livraison.
