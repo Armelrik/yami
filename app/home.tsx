@@ -376,6 +376,9 @@ export default function Home({
                           "/3.webp",
                           "/4.webp",
                           "/5.webp",
+                          "/plat-6.webp",
+                          "/plat-18.webp",
+                          "/plat-23.webp",
                         ][i] ?? ""
                       }
                       category={i}

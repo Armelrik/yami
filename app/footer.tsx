@@ -29,7 +29,7 @@ export default function Footer({ settings }: { settings: Settings }) {
         )}
         <p className="end">
           © {new Date().getFullYear()} {editor || "Yami"} · Ouagadougou, Burkina
-          Faso
+          Faso · Photos d’illustration
         </p>
       </div>
     </footer>

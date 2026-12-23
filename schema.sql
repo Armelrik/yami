@@ -106,3 +106,15 @@ UPDATE dishes SET description='Semoule de manioc, poisson grillé et tomates.' W
 UPDATE dishes SET description='Tomate, mozzarella et pepperoni.' WHERE id='3' AND name='Pizza pepperoni' AND description IS NULL;
 UPDATE dishes SET description='Fleurs d’hibiscus, menthe et sucre.' WHERE id='4' AND name='Jus de bissap' AND description IS NULL;
 UPDATE dishes SET description='Part de gâteau au chocolat et noisettes.' WHERE id='5' AND name='Gâteau au chocolat' AND description IS NULL;
+-- Photos des exemples, posées seulement si le nom est d’origine et la photo absente.
+UPDATE restaurants SET image='/resto-'||id||'.webp' WHERE image='' AND (id,name) IN (VALUES
+ ('3','Chez Mariam'),('4','Le Coin Braisé'),('5','Burger du Faso'),('6','La Pause Fraîche'),
+ ('7','Pizza Karité'));
+UPDATE dishes SET image='/plat-'||id||'.webp' WHERE image='' AND (id,name) IN (VALUES
+ ('6','Tô sauce gombo'),('7','Tô sauce oseille'),('8','Babenda'),('9','Ragoût d’igname'),
+ ('10','Riz sauce arachide'),('11','Haricots et riz'),('12','Poulet braisé entier'),('13','Carpe braisée'),
+ ('14','Brochettes de bœuf'),('15','Mouton au four'),('16','Alloco'),('17','Jus de gingembre maison'),
+ ('18','Burger bœuf classique'),('19','Burger poulet croustillant'),('20','Sandwich poulet avocat'),('21','Chawarma bœuf'),
+ ('22','Frites'),('23','Omelette et pain'),('24','Bouillie de petit mil'),('25','Galettes de mil'),
+ ('26','Dégué'),('27','Salade de fruits'),('28','Jus de gingembre'),('29','Jus de tamarin'),
+ ('30','Pizza margherita'),('31','Pizza poulet braisé'),('32','Pizza végétarienne'),('33','Pizza thon'));
