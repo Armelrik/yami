@@ -865,3 +865,7 @@ fieldset {
     font-size: 14px;
   }
 }
+/* Les enseignes sont en haut des façades. */
+.shops img {
+  object-position: center 15%;
+}
