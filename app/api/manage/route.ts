@@ -6,11 +6,12 @@ import {
   saveRestaurant,
   saveSettings,
   setAvailable,
+  setHours,
   setOpen,
 } from "../../../lib/catalog";
 import { grant, listStaff, revoke } from "../../../lib/accounts";
 import { can } from "../../../lib/access";
-import { categories, parsePhone } from "../../../lib/core";
+import { categories, parseHours, parsePhone } from "../../../lib/core";
 import { currentAccount } from "../../../lib/identity";
 const fail = (status: number, error: string) =>
   Response.json({ error }, { status });
@@ -60,6 +61,19 @@ export async function POST(req: Request) {
       target.id,
       input.value,
     );
+    return ok;
+  }
+  if (input.action === "hours") {
+    const hours = parseHours(input.hours);
+    if (!shop) return fail(400, "Demande invalide.");
+    if (!can(me, "shop", { restaurant: shop.id }))
+      return new Response(null, { status: 403 });
+    if (hours === null)
+      return fail(
+        400,
+        "Indiquez deux heures différentes, d’ouverture et de fermeture.",
+      );
+    await setHours(shop.id, hours);
     return ok;
   }
   if (!can(me, "admin")) return new Response(null, { status: 403 });

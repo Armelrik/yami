@@ -10,7 +10,7 @@ Commande et livraison de repas à Ouagadougou. Next.js, Node.js 24 et npm.
 
 1. Définir SETUP_TOKEN (longue valeur aléatoire) côté serveur, puis ouvrir `/admin#installation=<jeton>` pour créer le premier administrateur. Le lien cesse de fonctionner dès qu’un administrateur existe.
 2. Dans /admin : corriger les restaurants, les plats, les prix et les photos, régler les frais, les quartiers et les coordonnées du footer, puis créer les accès de l’équipe.
-3. Ouvrir un restaurant depuis /admin ou /pro. Tous sont fermés au départ et un restaurant fermé ne reçoit aucune commande.
+3. Ouvrir un restaurant depuis /admin ou /pro. Tous sont fermés au départ et un restaurant fermé ne reçoit aucune commande. Des horaires quotidiens facultatifs, modifiables aux mêmes endroits, coupent les commandes en dehors de la plage choisie ; fermer à la main reste prioritaire.
 
 Mot de passe administrateur perdu : `npm run staff -- 70000000 admin` en affiche un nouveau (sur Neon si DATABASE_URL est définie, sinon SQLite).
 

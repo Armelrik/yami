@@ -869,3 +869,14 @@ fieldset {
 .shops img {
   object-position: center 15%;
 }
+.pro .hours {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.6rem;
+  margin-top: 1rem;
+}
+.pro .hours div {
+  flex: 1 1 7rem;
+  min-width: 0;
+}

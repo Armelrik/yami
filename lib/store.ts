@@ -34,7 +34,8 @@ export async function save(owner: string, o: Order) {
     ],
   );
 }
-// Un devis vaut cinq minutes, et seulement si le restaurant est resté ouvert.
+// Un devis vaut cinq minutes, même si l'heure de fermeture passe entre-temps,
+// mais plus rien n'est accepté dès que le restaurant se ferme lui-même.
 export async function confirmOrder(owner: string, id: string) {
   const now = Date.now();
   const rows = await query(

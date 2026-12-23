@@ -1,6 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { defaults, parsePhone, quote, usable, type Catalog } from "./core";
+import {
+  defaults,
+  parseHours,
+  parsePhone,
+  quote,
+  usable,
+  withinHours,
+  type Catalog,
+} from "./core";
 import { can } from "./access";
 const dish = (
   id: string,
@@ -71,4 +79,17 @@ test("périmètre des rôles", () => {
   assert.ok(can(rider, "take", {}));
   assert.ok(!can(rider, "take", { courier: "b" }));
   assert.ok(!can(rider, "deliver", {}));
+});
+test("horaires : plage simple, passage de minuit et saisies refusées", () => {
+  const at = (h: string) => new Date(`2026-01-01T${h}:00Z`);
+  assert.equal(withinHours("", at("03:00")), true);
+  assert.equal(withinHours("11:00-22:00", at("11:00")), true);
+  assert.equal(withinHours("11:00-22:00", at("22:00")), false);
+  assert.equal(withinHours("18:00-02:00", at("01:59")), true);
+  assert.equal(withinHours("18:00-02:00", at("02:00")), false);
+  assert.equal(withinHours("18:00-02:00", at("12:00")), false);
+  assert.equal(parseHours(""), "");
+  assert.equal(parseHours("09:00-21:30"), "09:00-21:30");
+  for (const bad of ["24:00-10:00", "09:00", "09:00-09:00", "9:00-10:00", null])
+    assert.equal(parseHours(bad), null);
 });

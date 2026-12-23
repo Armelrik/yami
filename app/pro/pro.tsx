@@ -16,6 +16,7 @@ import AccountBox, {
   type Me,
 } from "../account";
 import { api, usePolling } from "../client";
+import Hours from "../hours";
 import Shell from "../shell";
 export default function Pro() {
   const [me, setMe] = useAccount();
@@ -70,13 +71,26 @@ function ShopControls() {
       <h2>{shop.name}</h2>
       <button
         role="switch"
-        aria-checked={shop.open}
+        aria-checked={shop.enabled}
         className="ghost switch"
         disabled={busy}
-        onClick={() => toggle("open", shop.id, !shop.open)}
+        onClick={() => toggle("open", shop.id, !shop.enabled)}
       >
-        {shop.open ? "Ouvert · Fermer" : "Fermé · Ouvrir aux commandes"}
+        {shop.enabled ? "Ouvert · Fermer" : "Fermé · Ouvrir aux commandes"}
       </button>
+      <details>
+        <summary>
+          Horaires{shop.hours && " · " + shop.hours.replace("-", " à ")}
+        </summary>
+        <Hours
+          shop={shop}
+          save={async (body) => {
+            const result = await send(body);
+            if (result) await load();
+            return result;
+          }}
+        />
+      </details>
       <details>
         <summary>Plats disponibles</summary>
         {data.dishes.map((d) => (

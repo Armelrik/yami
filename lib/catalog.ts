@@ -1,5 +1,11 @@
 import { randomUUID } from "node:crypto";
-import { defaults, type Catalog, type Dish, type Restaurant } from "./core";
+import {
+  defaults,
+  withinHours,
+  type Catalog,
+  type Dish,
+  type Restaurant,
+} from "./core";
 import { query } from "./db";
 export async function getSettings() {
   const [row] = await query("SELECT payload FROM settings WHERE id=1");
@@ -8,7 +14,7 @@ export async function getSettings() {
 export async function getCatalog(): Promise<Catalog> {
   const [restaurants, dishes, settings] = await Promise.all([
     query(
-      "SELECT id,name,image,zone,description,is_open FROM restaurants WHERE archived=0 ORDER BY created,id",
+      "SELECT id,name,image,zone,description,hours,is_open FROM restaurants WHERE archived=0 ORDER BY created,id",
     ),
     query(
       "SELECT d.* FROM dishes d JOIN restaurants r ON r.id=d.restaurant WHERE d.archived=0 AND r.archived=0 ORDER BY d.created,d.id",
@@ -22,7 +28,9 @@ export async function getCatalog(): Promise<Catalog> {
       image: String(r.image),
       zone: String(r.zone ?? ""),
       description: String(r.description ?? ""),
-      open: Number(r.is_open) === 1,
+      hours: String(r.hours ?? ""),
+      enabled: Number(r.is_open) === 1,
+      open: Number(r.is_open) === 1 && withinHours(String(r.hours ?? "")),
     })),
     dishes: dishes.map((d) => ({
       id: String(d.id),
@@ -93,6 +101,8 @@ export async function saveDish(
 }
 export const setOpen = (id: string, value: boolean) =>
   query("UPDATE restaurants SET is_open=$1 WHERE id=$2", [Number(value), id]);
+export const setHours = (id: string, hours: string) =>
+  query("UPDATE restaurants SET hours=$1 WHERE id=$2", [hours, id]);
 export const setAvailable = (id: string, value: boolean) =>
   query("UPDATE dishes SET available=$1 WHERE id=$2", [Number(value), id]);
 export const archive = (kind: "restaurant" | "dish", id: string) =>

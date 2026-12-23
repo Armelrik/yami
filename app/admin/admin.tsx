@@ -3,6 +3,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import {
   categories,
   money,
+  shopStatus,
   type Catalog,
   type Dish,
   type Restaurant,
@@ -17,6 +18,7 @@ import AccountBox, {
   type Me,
 } from "../account";
 import { api, usePolling } from "../client";
+import Hours from "../hours";
 import Picture from "../picture";
 import Shell from "../shell";
 type Data = Catalog & { staff: (Me & { id: string })[] };
@@ -324,16 +326,18 @@ function Menu({ data, run }: { data: Data; run: Send }) {
       {data.restaurants.map((r) => (
         <details key={r.id}>
           <summary>
-            {r.name} · {r.open ? "Ouvert" : "Fermé"}
+            {r.name} · {shopStatus(r)}
           </summary>
           <div className="actions">
             <button
               role="switch"
-              aria-checked={r.open}
+              aria-checked={r.enabled}
               className="ghost switch"
-              onClick={() => run({ action: "open", id: r.id, value: !r.open })}
+              onClick={() =>
+                run({ action: "open", id: r.id, value: !r.enabled })
+              }
             >
-              {r.open ? "Fermer" : "Ouvrir aux commandes"}
+              {r.enabled ? "Fermer" : "Ouvrir aux commandes"}
             </button>
             <button
               className="ghost"
@@ -351,6 +355,7 @@ function Menu({ data, run }: { data: Data; run: Send }) {
           {editing === "r" + r.id && (
             <RestaurantForm value={r} run={run} done={close} />
           )}
+          <Hours shop={r} save={run} />
           {data.dishes
             .filter((d) => d.restaurant === r.id)
             .map((d) => (

@@ -21,6 +21,7 @@ import {
   categories,
   quote,
   money,
+  shopStatus,
   parsePhone,
   usable,
   type Cart,
@@ -341,7 +342,7 @@ export default function Home({
                   </p>
                 )}
                 {page.description && <p>{page.description}</p>}
-                <strong>{page.open ? "Ouvert" : "Fermé pour le moment"}</strong>
+                <strong>{shopStatus(page)}</strong>
               </div>
             </div>
           ) : (
@@ -467,13 +468,13 @@ export default function Home({
         </aside>
         {!page && (
           <div className="grid shops">
-            {restaurants.map(({ id, name, image, zone, open }) => (
-              <a key={id} href={"/restaurant/" + id}>
-                <Picture src={image} />
-                {name}
+            {restaurants.map((r) => (
+              <a key={r.id} href={"/restaurant/" + r.id}>
+                <Picture src={r.image} />
+                {r.name}
                 <small>
-                  {open ? "Ouvert" : "Fermé"}
-                  {zone && " · " + zone}
+                  {shopStatus(r)}
+                  {r.zone && " · " + r.zone}
                 </small>
               </a>
             ))}

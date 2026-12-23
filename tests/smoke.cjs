@@ -83,6 +83,34 @@ const PASSWORD = "motdepasse-test";
     const kitchen = await login("70000001", cook);
     await kitchen.getByText("Fermé · Ouvrir aux commandes").click();
     await kitchen.getByText("Ouvert · Fermer").waitFor();
+    // Une plage qui s'ouvre dans deux heures coupe les commandes, puis on la retire.
+    const at = (h) =>
+      new Date(Date.now() + h * 3600000).toISOString().slice(11, 16);
+    await kitchen.getByText("Horaires", { exact: true }).click();
+    await kitchen.getByLabel("Ouvre à").fill(at(2));
+    await kitchen.getByLabel("Ferme à").fill(at(4));
+    await kitchen.tap("Enregistrer les horaires");
+    await kitchen.getByText("Horaires enregistrés.").waitFor();
+    await kitchen.shot("horaires");
+    const early = await open("/restaurant/1");
+    await early.getByText("Ouvre à " + at(2)).waitFor();
+    if (await early.getByRole("button", { name: "Ajouter Poulet" }).isEnabled())
+      throw Error("Commande possible hors horaires");
+    const refused = await early.evaluate(() =>
+      fetch("/api/orders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          cart: { 1: 1 },
+          customer: "Test",
+          phone: "70000008",
+          address: "Koulouba · Portail",
+        }),
+      }).then((r) => r.status),
+    );
+    if (refused !== 409) throw Error("Serveur : commande hors horaires");
+    await kitchen.tap("Sans horaires");
+    await kitchen.getByText("Horaires supprimés.").waitFor();
     for (const width of [1536, 390]) {
       const client = await open("/", width);
       if (await client.getByRole("button", { name: "Ajouter Riz" }).isEnabled())

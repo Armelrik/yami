@@ -16,6 +16,10 @@ export type Restaurant = {
   image: string;
   zone: string;
   description: string;
+  // Plage quotidienne « 11:00-22:30 », vide si le restaurant n'en a pas.
+  hours: string;
+  // Interrupteur du restaurant ; « open » tient aussi compte des horaires.
+  enabled: boolean;
   open: boolean;
 };
 export type Dish = {
@@ -61,6 +65,29 @@ export type Catalog = {
   settings: Settings;
 };
 export type Cart = Record<string, number>;
+const clock = /^([01]\d|2[0-3]):[0-5]\d$/;
+export function parseHours(input: unknown) {
+  if (input === "") return "";
+  if (typeof input !== "string") return null;
+  const parts = input.split("-");
+  return parts.length === 2 &&
+    parts.every((p) => clock.test(p)) &&
+    parts[0] !== parts[1]
+    ? input
+    : null;
+}
+// Ouagadougou est à l'heure UTC toute l'année ; une plage peut passer minuit.
+export function withinHours(hours: string, now = new Date()) {
+  if (!hours) return true;
+  const [from, to] = hours.split("-"),
+    at = now.toISOString().slice(11, 16);
+  return from < to ? at >= from && at < to : at >= from || at < to;
+}
+export function shopStatus({ open, enabled, hours }: Restaurant) {
+  const [from, to] = hours.split("-");
+  if (open) return to ? "Ouvert jusqu’à " + to : "Ouvert";
+  return enabled && from ? "Ouvre à " + from : "Fermé";
+}
 export const money = (n: number) => n.toLocaleString("fr-FR") + " F CFA";
 // Numéro burkinabè, indicatif facultatif : renvoie +226XXXXXXXX ou null.
 export function parsePhone(input: unknown) {
