@@ -24,6 +24,10 @@ Les droits sont dans lib/access.ts. La cuisine voit le nom, le téléphone et le
 
 La connexion des clients par SMS est prête mais masquée : ajouter l’appel du fournisseur dans lib/sms.ts. En local, le code s’affiche avec `npm run dev`.
 
+Codes promo (lib/promos.ts) : créés dans /admin, une utilisation par numéro et une limite globale facultative, réservés à la confirmation et rendus si la commande est refusée ou annulée. Le numéro n’étant pas vérifié, seule la limite globale plafonne vraiment le coût d’une offre.
+
+Avis (lib/reviews.ts) : une note par commande livrée, publiée sans nom. L’administrateur peut masquer un commentaire, pas retirer la note.
+
 ## Données
 
 Sans DATABASE_URL, le serveur utilise SQLite dans .data. Les photos sont réduites par le navigateur et stockées en base. Les coordonnées sont effacées 90 jours après la commande et les devis abandonnés après un jour ; ce nettoyage s’exécute à chaque commande confirmée.

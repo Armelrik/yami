@@ -1,7 +1,8 @@
-import { parsePhone, quote } from "../../../lib/core";
+import { parseCode, parsePhone, quote } from "../../../lib/core";
 import { can } from "../../../lib/access";
 import { getCatalog } from "../../../lib/catalog";
 import { underLimit } from "../../../lib/accounts";
+import { checkPromo } from "../../../lib/promos";
 import {
   advance,
   confirmOrder,
@@ -40,9 +41,14 @@ export async function POST(req: Request) {
   const input = await req.json().catch(() => null);
   if (!input) return fail(400, "Demande invalide.");
   if (typeof input.id === "string" && uuid.test(input.id)) {
-    const ok = await confirmOrder(client.id, input.id);
-    if (ok) await purge();
-    return Response.json({ ok });
+    const result = await confirmOrder(client.id, input.id);
+    if (result === "promo")
+      return fail(
+        409,
+        "Ce code promo vient d’être épuisé ou utilisé avec ce numéro. Revenez au panier.",
+      );
+    if (result === "ok") await purge();
+    return Response.json({ ok: result === "ok" });
   }
   const phone = parsePhone(input.phone);
   const customer =
@@ -60,10 +66,10 @@ export async function POST(req: Request) {
   )
     return fail(429, "Trop de demandes. Réessayez dans une heure.");
   const catalog = await getCatalog();
-  let bill;
+  let bill: ReturnType<typeof quote>;
   try {
     bill = quote(input.cart, catalog);
-    if (!bill.total) throw Error();
+    if (!bill.lines.length) throw Error();
   } catch {
     return fail(409, "Un plat n’est plus disponible. Actualisez la page.");
   }
@@ -71,8 +77,16 @@ export async function POST(req: Request) {
     (r) => r.id === bill.lines[0].restaurant,
   )!;
   if (!shop.open) return fail(409, shop.name + " est fermé pour le moment.");
+  const promo = input.promo ? parseCode(input.promo) : undefined;
+  if (promo === null) return fail(400, "Ce code promo n’est pas valable.");
+  if (promo) {
+    const offer = await checkPromo(promo, phone, bill.subtotal);
+    if (typeof offer === "string") return fail(409, offer);
+    bill = quote(input.cart, catalog, [offer]);
+  }
   const order = {
     ...bill,
+    promo,
     restaurantName: shop.name,
     id: crypto.randomUUID(),
     time: Date.now(),

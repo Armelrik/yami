@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import { getCatalog } from "../../../lib/catalog";
+import { publicReviews } from "../../../lib/reviews";
 import Footer from "../../footer";
 import Home from "../../home";
 export const dynamic = "force-dynamic";
@@ -26,6 +27,7 @@ export default async function Page({ params }: Props) {
       <Home
         catalog={catalog}
         focus={shop.id}
+        reviews={await publicReviews(shop.id)}
         footer={<Footer settings={catalog.settings} />}
       />
     </div>

@@ -49,6 +49,22 @@ CREATE TABLE IF NOT EXISTS deliveries(
  order_id text PRIMARY KEY REFERENCES orders(id) ON DELETE CASCADE,
  courier text NOT NULL REFERENCES accounts(id)
 );
+CREATE TABLE IF NOT EXISTS promos(
+ code text PRIMARY KEY, kind text NOT NULL, value integer NOT NULL, minimum integer NOT NULL,
+ max_uses integer, expires bigint, active integer NOT NULL DEFAULT 1, created bigint NOT NULL
+);
+CREATE TABLE IF NOT EXISTS promo_uses(
+ code text NOT NULL REFERENCES promos(code), phone text NOT NULL,
+ order_id text NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+ PRIMARY KEY(code, phone)
+);
+CREATE INDEX IF NOT EXISTS promo_uses_order ON promo_uses(order_id);
+CREATE TABLE IF NOT EXISTS reviews(
+ order_id text PRIMARY KEY REFERENCES orders(id) ON DELETE CASCADE,
+ restaurant text NOT NULL REFERENCES restaurants(id), rating integer NOT NULL,
+ comment text NOT NULL, hidden integer NOT NULL DEFAULT 0, created bigint NOT NULL
+);
+CREATE INDEX IF NOT EXISTS reviews_restaurant ON reviews(restaurant, created DESC);
 ALTER TABLE restaurants ADD COLUMN IF NOT EXISTS description text;
 ALTER TABLE restaurants ADD COLUMN IF NOT EXISTS zone text;
 ALTER TABLE restaurants ADD COLUMN IF NOT EXISTS hours text;

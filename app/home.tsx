@@ -21,18 +21,21 @@ import {
   categories,
   quote,
   money,
+  ratingLabel,
   shopStatus,
   parsePhone,
   usable,
   type Cart,
   type Catalog,
   type Order,
+  type Review,
   type TrackedOrder,
 } from "../lib/core";
 import { current, labels, nextMoves } from "../lib/flow";
 import { api, reason, usePolling } from "./client";
 import AccountBox, { useAccount } from "./account";
 import Picture from "./picture";
+import { ReviewForm, ReviewList, Stars } from "./reviews";
 import Timeline from "./timeline";
 const normalize = (s: string) =>
   s
@@ -42,10 +45,12 @@ const normalize = (s: string) =>
 export default function Home({
   catalog,
   focus,
+  reviews = [],
   footer,
 }: {
   catalog: Catalog;
   focus?: string;
+  reviews?: Review[];
   footer: ReactNode;
 }) {
   const { dishes, settings } = catalog;
@@ -64,6 +69,7 @@ export default function Home({
     [address, locate] = useState(["", ""]),
     [contact, identify] = useState(["", ""]),
     [orders, list] = useState<TrackedOrder[]>([]),
+    [promo, setPromo] = useState(""),
     [draft, setDraft] = useState<Order>(),
     [error, warn] = useState(""),
     [busy, wait] = useState(false),
@@ -145,6 +151,7 @@ export default function Home({
           return;
         }
         setCart({});
+        setPromo("");
         show("Mes commandes");
       } else {
         if (!complete) {
@@ -157,6 +164,7 @@ export default function Home({
             address: address.join(" · "),
             customer: contact[0],
             phone: contact[1],
+            promo: promo.trim(),
           }),
         );
         show("Confirmer la commande");
@@ -194,13 +202,14 @@ export default function Home({
       window.scrollTo(0, 0);
     }
   };
-  function totals(b: ReturnType<typeof quote>) {
+  function totals(b: ReturnType<typeof quote> & { promo?: string }) {
     return (
       <div className="totals">
         {Object.entries({
           "Sous-total": b.subtotal,
           Livraison: b.delivery,
           Service: b.service,
+          ...(b.discount && { ["Code " + b.promo]: -b.discount }),
           Total: b.total,
         }).map(([label, n]) => (
           <div key={label}>
@@ -258,7 +267,20 @@ export default function Home({
             </div>
             <ChevronRight />
           </button>
+          <input
+            className="promo"
+            aria-label="Code promo"
+            placeholder="Code promo (facultatif)"
+            maxLength={20}
+            autoCapitalize="characters"
+            autoComplete="off"
+            value={promo}
+            onChange={(e) => setPromo(e.target.value)}
+          />
           {totals(bill)}
+          {promo.trim() && (
+            <small>Réduction calculée à l’étape suivante.</small>
+          )}
           <button
             className="cta"
             disabled={busy || !shop.open}
@@ -342,7 +364,10 @@ export default function Home({
                   </p>
                 )}
                 {page.description && <p>{page.description}</p>}
-                <strong>{shopStatus(page)}</strong>
+                <strong>
+                  {shopStatus(page)}
+                  {page.reviews > 0 && " · " + ratingLabel(page)}
+                </strong>
               </div>
             </div>
           ) : (
@@ -460,7 +485,7 @@ export default function Home({
               <button onClick={() => browse()}>Tout afficher</button>
             </p>
           )}
-          {!page && <h2>Nos restaurants</h2>}
+          {page ? <ReviewList reviews={reviews} /> : <h2>Nos restaurants</h2>}
         </section>
         <aside>
           {basket}
@@ -475,6 +500,7 @@ export default function Home({
                 <small>
                   {shopStatus(r)}
                   {r.zone && " · " + r.zone}
+                  {r.reviews > 0 && " · " + ratingLabel(r)}
                 </small>
               </a>
             ))}
@@ -660,6 +686,9 @@ export default function Home({
               {draft.address}
             </p>
             {totals(draft)}
+            {draft.promo && !draft.discount && (
+              <p>Code {draft.promo} : livraison offerte.</p>
+            )}
             <p>Paiement en espèces à la livraison · Prix garanti 5 min</p>
             <p>Le restaurant peut vous appeler avant de préparer le repas.</p>
             <button
@@ -695,6 +724,15 @@ export default function Home({
                       {o.address}
                     </p>
                     <Timeline order={o} />
+                    {o.rating ? (
+                      <p>
+                        Votre note : <Stars value={o.rating} />
+                      </p>
+                    ) : (
+                      current(o.events) === "livree" && (
+                        <ReviewForm id={o.id} done={refresh} />
+                      )
+                    )}
                     {nextMoves(current(o.events), "client").map((m) => (
                       <button
                         key={m.to}

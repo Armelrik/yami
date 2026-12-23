@@ -12,7 +12,7 @@ export async function getSettings() {
   return { ...defaults, ...(row ? JSON.parse(String(row.payload)) : {}) };
 }
 export async function getCatalog(): Promise<Catalog> {
-  const [restaurants, dishes, settings] = await Promise.all([
+  const [restaurants, dishes, settings, ratings] = await Promise.all([
     query(
       "SELECT id,name,image,zone,description,hours,is_open FROM restaurants WHERE archived=0 ORDER BY created,id",
     ),
@@ -20,7 +20,11 @@ export async function getCatalog(): Promise<Catalog> {
       "SELECT d.* FROM dishes d JOIN restaurants r ON r.id=d.restaurant WHERE d.archived=0 AND r.archived=0 ORDER BY d.created,d.id",
     ),
     getSettings(),
+    query(
+      "SELECT restaurant,avg(rating) AS rating,count(*) AS reviews FROM reviews GROUP BY restaurant",
+    ),
   ]);
+  const rated = (id: unknown) => ratings.find((x) => x.restaurant === id);
   return {
     restaurants: restaurants.map((r) => ({
       id: String(r.id),
@@ -31,6 +35,8 @@ export async function getCatalog(): Promise<Catalog> {
       hours: String(r.hours ?? ""),
       enabled: Number(r.is_open) === 1,
       open: Number(r.is_open) === 1 && withinHours(String(r.hours ?? "")),
+      rating: Number(rated(r.id)?.rating ?? 0),
+      reviews: Number(rated(r.id)?.reviews ?? 0),
     })),
     dishes: dishes.map((d) => ({
       id: String(d.id),

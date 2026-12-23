@@ -2,6 +2,7 @@ import { zoneOf, type Order, type TrackedOrder } from "./core";
 import type { OrderEvent, Status } from "./flow";
 import type { Account } from "./accounts";
 import { query } from "./db";
+import { claimPromo, releasePromo } from "./promos";
 type Row = Record<string, unknown>;
 const DAY = 86400000;
 export const RETENTION_DAYS = 90;
@@ -38,12 +39,26 @@ export async function save(owner: string, o: Order) {
 // mais plus rien n'est accepté dès que le restaurant se ferme lui-même.
 export async function confirmOrder(owner: string, id: string) {
   const now = Date.now();
+  const [order] = await query(
+    "SELECT phone,payload,confirmed FROM orders WHERE owner=$1 AND id=$2",
+    [owner, id],
+  );
+  if (!order) return "expired";
+  const { promo } = JSON.parse(String(order.payload));
+  if (
+    promo &&
+    !order.confirmed &&
+    !(await claimPromo(promo, String(order.phone), id))
+  )
+    return "promo";
   const rows = await query(
     `UPDATE orders SET confirmed=coalesce(confirmed,$1) WHERE owner=$2 AND id=$3 AND (confirmed IS NOT NULL OR (created>=$4
      AND EXISTS(SELECT 1 FROM restaurants r WHERE r.id=orders.restaurant AND r.is_open=1 AND r.archived=0))) RETURNING id`,
     [now, owner, id, now - 300000],
   );
-  return rows.length > 0;
+  if (rows.length) return "ok";
+  if (promo) await releasePromo(id);
+  return "expired";
 }
 // Efface les devis abandonnés, puis les coordonnées des commandes anciennes.
 export async function purge(now = Date.now()) {
@@ -52,6 +67,10 @@ export async function purge(now = Date.now()) {
   ]);
   await query(
     "UPDATE orders SET customer='',phone='',address='' WHERE created<$1 AND phone<>''",
+    [now - RETENTION_DAYS * DAY],
+  );
+  await query(
+    "UPDATE promo_uses SET phone=order_id WHERE phone<>order_id AND order_id IN (SELECT id FROM orders WHERE created<$1)",
     [now - RETENTION_DAYS * DAY],
   );
   await query("DELETE FROM rate_limits WHERE expires<$1", [now]);
@@ -79,12 +98,17 @@ async function select(where: string, params: (string | number)[], end: string) {
   }));
 }
 export async function history(owner: string) {
-  const found = await select(
-    "o.owner=$1",
-    [owner],
-    "ORDER BY o.confirmed DESC LIMIT 30",
-  );
-  return found.map((f) => f.order);
+  const [found, ratings] = await Promise.all([
+    select("o.owner=$1", [owner], "ORDER BY o.confirmed DESC LIMIT 30"),
+    query(
+      "SELECT v.order_id,v.rating FROM reviews v JOIN orders o ON o.id=v.order_id WHERE o.owner=$1",
+      [owner],
+    ),
+  ]);
+  return found.map(({ order }) => {
+    const review = ratings.find((r) => r.order_id === order.id);
+    return review ? { ...order, rating: Number(review.rating) } : order;
+  });
 }
 const has = (status: string) =>
   `EXISTS(SELECT 1 FROM order_events x WHERE x.order_id=o.id AND x.status IN (${status}))`;
@@ -145,5 +169,8 @@ export async function advance(id: string, step: number, event: OrderEvent) {
     "INSERT INTO order_events(order_id,step,status,at) VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING RETURNING step",
     [id, step, event.status, event.at],
   );
+  // Une commande qui n'aboutit pas rend son code promo.
+  if (rows.length && (event.status === "refusee" || event.status === "annulee"))
+    await releasePromo(id);
   return rows.length > 0;
 }

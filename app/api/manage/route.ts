@@ -9,9 +9,16 @@ import {
   setHours,
   setOpen,
 } from "../../../lib/catalog";
+import { createPromo, listPromos, setPromo } from "../../../lib/promos";
+import { allReviews, hideReview } from "../../../lib/reviews";
 import { grant, listStaff, revoke } from "../../../lib/accounts";
 import { can } from "../../../lib/access";
-import { categories, parseHours, parsePhone } from "../../../lib/core";
+import {
+  categories,
+  parseCode,
+  parseHours,
+  parsePhone,
+} from "../../../lib/core";
 import { currentAccount } from "../../../lib/identity";
 const fail = (status: number, error: string) =>
   Response.json({ error }, { status });
@@ -27,8 +34,14 @@ export async function GET() {
     return new Response(null, { status: 403 });
   const catalog = await getCatalog();
   const headers = { "Cache-Control": "private, no-store" };
-  if (can(me, "admin"))
-    return Response.json({ ...catalog, staff: await listStaff() }, { headers });
+  if (can(me, "admin")) {
+    const [staff, promos, reviews] = await Promise.all([
+      listStaff(),
+      listPromos(),
+      allReviews(),
+    ]);
+    return Response.json({ ...catalog, staff, promos, reviews }, { headers });
+  }
   return Response.json(
     {
       ...catalog,
@@ -179,6 +192,42 @@ export async function POST(req: Request) {
       );
       return Response.json({ phone, password });
     }
+    case "promo": {
+      const code = parseCode(input.code),
+        { kind } = input;
+      if (!code)
+        return fail(400, "Code invalide : 3 à 20 lettres ou chiffres.");
+      if (kind !== "percent" && kind !== "amount" && kind !== "delivery")
+        return fail(400, "Avantage invalide.");
+      const value = kind === "delivery" ? 0 : amount(input.value, 1),
+        minimum = amount(input.minimum, 0),
+        limit = input.limit === null ? null : amount(input.limit, 1);
+      if (value === null || (kind === "percent" && value > 100))
+        return fail(400, "Valeur invalide.");
+      if (minimum === null) return fail(400, "Minimum invalide.");
+      if (input.limit !== null && limit === null)
+        return fail(400, "Nombre d’utilisations invalide.");
+      const expires = input.expires
+        ? Date.parse(input.expires + "T23:59:59.999Z")
+        : null;
+      if (expires !== null && !(expires > Date.now()))
+        return fail(400, "Le dernier jour doit être aujourd’hui ou plus tard.");
+      if (!(await createPromo({ code, kind, value, minimum, limit, expires })))
+        return fail(409, "Ce code existe déjà.");
+      return ok;
+    }
+    case "promo-active": {
+      const code = parseCode(input.code);
+      if (!code || typeof input.value !== "boolean")
+        return fail(400, "Demande invalide.");
+      await setPromo(code, input.value);
+      return ok;
+    }
+    case "review":
+      if (typeof input.id !== "string" || typeof input.value !== "boolean")
+        return fail(400, "Demande invalide.");
+      await hideReview(input.id, input.value);
+      return ok;
     case "revoke": {
       const target = (await listStaff()).find((s) => s.id === input.id);
       if (!target) return fail(404, "Accès introuvable.");

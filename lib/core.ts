@@ -21,6 +21,9 @@ export type Restaurant = {
   // Interrupteur du restaurant ; « open » tient aussi compte des horaires.
   enabled: boolean;
   open: boolean;
+  // Moyenne des notes, 0 sans avis.
+  rating: number;
+  reviews: number;
 };
 export type Dish = {
   id: string;
@@ -101,6 +104,41 @@ export type Benefit = (subtotal: number) => {
   discount: number;
   freeDelivery: boolean;
 };
+export type Promo = {
+  code: string;
+  kind: "percent" | "amount" | "delivery";
+  value: number;
+  minimum: number;
+  limit: number | null;
+  expires: number | null;
+  active: boolean;
+  used: number;
+};
+export type Review = { rating: number; comment: string; at: number };
+export function parseCode(input: unknown) {
+  const code = typeof input === "string" ? input.trim().toUpperCase() : "";
+  return /^[A-Z0-9]{3,20}$/.test(code) ? code : null;
+}
+// Un pourcentage est arrondi aux 5 F CFA inférieurs, la plus petite pièce.
+export const benefit =
+  ({ kind, value }: Pick<Promo, "kind" | "value">): Benefit =>
+  (subtotal) => ({
+    freeDelivery: kind === "delivery",
+    discount:
+      kind === "percent"
+        ? Math.floor((subtotal * value) / 500) * 5
+        : kind === "amount"
+          ? value
+          : 0,
+  });
+export const promoLabel = ({ kind, value }: Promo) =>
+  kind === "percent"
+    ? `−${value} %`
+    : kind === "amount"
+      ? "−" + money(value)
+      : "Livraison offerte";
+export const ratingLabel = ({ rating, reviews }: Restaurant) =>
+  `★ ${rating.toLocaleString("fr-FR", { maximumFractionDigits: 1 })} (${reviews} avis)`;
 export function quote(cart: Cart, catalog: Catalog, benefits: Benefit[] = []) {
   const lines = Object.entries(cart).map(([id, count]) => {
     const dish = catalog.dishes.find((d) => d.id === id);
@@ -148,7 +186,8 @@ export type Order = ReturnType<typeof quote> & {
   phone: string;
   address: string;
   time: number;
+  promo?: string;
 };
-export type TrackedOrder = Order & { events: OrderEvent[] };
+export type TrackedOrder = Order & { events: OrderEvent[]; rating?: number };
 // Le quartier seul est montré tant que le livreur n'a pas pris la course.
 export const zoneOf = (address: string) => address.split(" · ")[0];

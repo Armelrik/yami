@@ -6,6 +6,7 @@ import {
   shopStatus,
   type Catalog,
   type Dish,
+  type Promo,
   type Restaurant,
   type TrackedOrder,
 } from "../../lib/core";
@@ -21,9 +22,14 @@ import { api, usePolling } from "../client";
 import Hours from "../hours";
 import Picture from "../picture";
 import Shell from "../shell";
-type Data = Catalog & { staff: (Me & { id: string })[] };
+import { Promos, Reviews, type AdminReview } from "./offers";
+type Data = Catalog & {
+  staff: (Me & { id: string })[];
+  promos: Promo[];
+  reviews: AdminReview[];
+};
 type Send = (body: object) => Promise<any>;
-const tabs = ["Commandes", "Carte", "Équipe", "Réglages"];
+const tabs = ["Commandes", "Carte", "Promos", "Avis", "Équipe", "Réglages"];
 export default function Admin() {
   const [me, setMe] = useAccount(),
     [setup, setSetup] = useState<string>();
@@ -101,8 +107,10 @@ function Panel() {
       {data && (
         <fieldset disabled={busy}>
           {tab === 1 && <Menu data={data} run={run} />}
-          {tab === 2 && <Staff data={data} run={run} />}
-          {tab === 3 && <Options data={data} run={run} />}
+          {tab === 2 && <Promos promos={data.promos} run={run} />}
+          {tab === 3 && <Reviews reviews={data.reviews} run={run} />}
+          {tab === 4 && <Staff data={data} run={run} />}
+          {tab === 5 && <Options data={data} run={run} />}
         </fieldset>
       )}
     </>
@@ -142,6 +150,13 @@ function Orders() {
             {o.customer} {o.phone && <a href={"tel:" + o.phone}>{o.phone}</a>}
             <br />
             {o.address}
+            {o.promo && (
+              <>
+                <br />
+                Code {o.promo}
+                {o.discount > 0 && " · −" + money(o.discount)}
+              </>
+            )}
           </p>
         </details>
       ))}

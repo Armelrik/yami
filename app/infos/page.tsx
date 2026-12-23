@@ -30,6 +30,11 @@ export default async function Infos() {
               utilisé pour commander. L’annulation est possible tant que le
               restaurant n’a pas accepté.
             </p>
+            <p>
+              Un code promo s’utilise une seule fois par numéro de téléphone et
+              se saisit dans le panier. Après la livraison, vous pouvez noter le
+              restaurant depuis « Mes commandes ».
+            </p>
           </section>
           <section id="mentions">
             <h2>Mentions légales</h2>
@@ -58,6 +63,11 @@ export default async function Infos() {
               Le nom, le téléphone et l’adresse sont destinés à être effacés{" "}
               {RETENTION_DAYS} jours après la commande. Ils ne servent ni à la
               publicité ni à la revente.
+            </p>
+            <p>
+              Votre note et votre commentaire sont publics et affichés sans
+              votre nom. Yami peut masquer un commentaire injurieux ou contenant
+              des informations personnelles.
             </p>
             <p>
               Un cookie strictement nécessaire relie vos commandes à votre

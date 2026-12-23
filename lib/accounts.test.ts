@@ -87,10 +87,10 @@ test("le personnel ne voit que le nécessaire", async () => {
     address: "Koulouba · Portail bleu",
     time: Date.now(),
   });
-  assert.ok(!(await s.confirmOrder("invite", id)), "restaurant fermé");
+  assert.equal(await s.confirmOrder("invite", id), "expired");
   await s.setOpen("0", true);
-  assert.ok(!(await s.confirmOrder("autre", id)));
-  assert.ok(await s.confirmOrder("invite", id));
+  assert.equal(await s.confirmOrder("autre", id), "expired");
+  assert.equal(await s.confirmOrder("invite", id), "ok");
   const [seen] = await s.staffQueue(awa);
   assert.equal(seen.address, "Koulouba");
   assert.equal(seen.phone, phone);

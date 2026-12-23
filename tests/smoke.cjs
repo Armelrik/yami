@@ -18,11 +18,11 @@ const PASSWORD = "motdepasse-test";
       });
       p.on("dialog", (d) => d.accept());
       p.tap = (name) => p.getByRole("button", { name }).first().click();
-      p.shot = (name) =>
+      p.shot = (name, fullPage = true) =>
         process.env.SHOTS &&
         p.screenshot({
           path: `${process.env.SHOTS}/${name}.png`,
-          fullPage: true,
+          fullPage,
         });
       await p.goto(BASE + path, { waitUntil: "networkidle" });
       return p;
@@ -56,6 +56,13 @@ const PASSWORD = "motdepasse-test";
     const cook = await access("70000001", "Restaurant", "Le Maquis"),
       rider = await access("70000002", "Livreur");
     await admin.shot("equipe");
+    await admin.tap("Promos");
+    await admin.getByLabel("Code", { exact: true }).fill("test20");
+    await admin.getByLabel("Valeur").fill("20");
+    await admin.getByLabel("Minimum").fill("1000");
+    await admin.tap("Créer le code");
+    await admin.getByText("0 utilisation").waitFor();
+    await admin.shot("promos");
     await admin.tap("Réglages");
     await admin.getByLabel("Téléphone de contact").fill("70 11 22 33");
     await admin.getByLabel("Frais de livraison (F CFA)").fill("700");
@@ -131,8 +138,19 @@ const PASSWORD = "motdepasse-test";
       await client.getByLabel("Point de repère").fill("Portail bleu");
       await client.shot("adresse" + width);
       await client.tap("Valider l’adresse");
-      await client.getByRole("dialog").getByText("Commander").click();
-      await client.getByRole("dialog").getByText("2 300 F CFA").waitFor();
+      // Le code vaut une fois par numéro : le second passage est refusé.
+      const basket = client.getByRole("dialog"),
+        first = width === 1536;
+      await basket.getByLabel("Code promo").fill("test20");
+      await client.shot("panier" + width, false);
+      await basket.getByText("Commander").click();
+      if (!first) {
+        await basket.getByText(/déjà été utilisé/).waitFor();
+        await basket.getByLabel("Code promo").fill("");
+        await basket.getByText("Commander").click();
+      }
+      await basket.getByText(first ? "2 000 F CFA" : "2 300 F CFA").waitFor();
+      await client.shot("confirmation" + width, false);
       await client.tap("Valider la commande");
       const title = await client
         .getByText(/Commande reçue · #/)
@@ -155,11 +173,28 @@ const PASSWORD = "motdepasse-test";
       await courier.shot("livreur");
       await card(courier).getByText("Marquer livrée").click();
       await client.getByText("Livrée · " + id).waitFor();
+      await client.tap(first ? "4 étoiles" : "5 étoiles");
+      if (first) await client.getByLabel("Commentaire").fill("Très bon repas.");
+      await client.shot("avis" + width, false);
+      await client.tap("Publier mon avis");
+      await client.getByText("Votre note").waitFor();
       console.log(width, "ok");
     }
     await admin.tap("Commandes");
     await admin.getByText(/Livrées aujourd’hui : 2/).waitFor();
     await admin.shot("commandes");
+    const rated = await open("/restaurant/1");
+    await rated.getByText("★ 4,5 (2 avis)").waitFor();
+    await rated.getByText("Très bon repas.").waitFor();
+    await rated.shot("note");
+    await admin.reload({ waitUntil: "networkidle" });
+    await admin.tap("Avis");
+    await admin.tap("Masquer le commentaire");
+    await admin.getByText("Masqué · Réafficher").waitFor();
+    await admin.shot("avis");
+    await rated.reload({ waitUntil: "networkidle" });
+    if (await rated.getByText("Très bon repas.").count())
+      throw Error("Commentaire masqué encore visible");
     const infos = await open("/infos", 1280);
     await infos.getByRole("link", { name: "+22670112233" }).waitFor();
     await infos.shot("infos");
