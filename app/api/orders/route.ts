@@ -1,8 +1,12 @@
 import { cookies } from "next/headers";
 import { randomBytes, createHash } from "node:crypto";
-import { quote } from "../../../lib/core";
+import { quote, restaurants } from "../../../lib/core";
 import { can } from "../../../lib/access";
-import { history, save, confirmOrder } from "../../../lib/store";
+import { advance, confirmOrder, find, history, save } from "../../../lib/store";
+import { current, moves, type Status } from "../../../lib/flow";
+const uuid = /^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
+const isJson = (req: Request) =>
+  !!req.headers.get("content-type")?.startsWith("application/json");
 async function demoClient() {
   const jar = await cookies();
   let token = jar.get("yami_demo")?.value;
@@ -30,15 +34,11 @@ export async function GET() {
   });
 }
 export async function POST(req: Request) {
-  if (!req.headers.get("content-type")?.startsWith("application/json"))
-    return new Response(null, { status: 415 });
+  if (!isJson(req)) return new Response(null, { status: 415 });
   const actor = await demoClient();
   if (!can(actor, "order")) return new Response(null, { status: 403 });
   const input = await req.json().catch(() => null);
-  if (
-    typeof input?.id === "string" &&
-    /^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(input.id)
-  ) {
+  if (typeof input?.id === "string" && uuid.test(input.id)) {
     return Response.json({ ok: await confirmOrder(actor.id, input.id) });
   }
   let order;
@@ -61,4 +61,39 @@ export async function POST(req: Request) {
   }
   await save(actor.id, order);
   return Response.json(order);
+}
+// Démo : le rôle se déduit de la transition et reste limité aux commandes du
+// navigateur. En production, il devra venir d'un compte authentifié.
+export async function PATCH(req: Request) {
+  if (!isJson(req)) return new Response(null, { status: 415 });
+  const client = await demoClient();
+  const input = await req.json().catch(() => null);
+  const move =
+    typeof input?.status === "string" && Object.hasOwn(moves, input.status)
+      ? moves[input.status as Status]
+      : undefined;
+  if (!move || typeof input.id !== "string" || !uuid.test(input.id))
+    return new Response(null, { status: 400 });
+  const order = await find(client.id, input.id);
+  if (!order) return new Response(null, { status: 404 });
+  const actor = {
+    role: move.role,
+    id: client.id,
+    restaurant: restaurants[input.restaurant],
+  };
+  if (
+    !can(actor, move.action, {
+      owner: client.id,
+      courier: client.id,
+      restaurant: restaurants[order.lines[0].restaurant],
+    })
+  )
+    return new Response(null, { status: 403 });
+  const event = { status: input.status as Status, at: Date.now() };
+  if (
+    current(order.events) !== move.from ||
+    !(await advance(order.id, order.events.length + 1, event))
+  )
+    return new Response(null, { status: 409 });
+  return Response.json({ ...order, events: [...order.events, event] });
 }

@@ -26,26 +26,16 @@ import {
   money,
   type Cart,
   type Order,
+  type TrackedOrder,
 } from "../lib/core";
+import { current, labels, nextMoves } from "../lib/flow";
+import { api, usePolling } from "./client";
+import Timeline from "./timeline";
 const normalize = (s: string) =>
   s
     .toLowerCase()
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "");
-async function api(body?: object) {
-  const res = await fetch(
-    "/api/orders",
-    body
-      ? {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(body),
-        }
-      : {},
-  );
-  if (!res.ok) throw Error();
-  return res.json();
-}
 export default function Home() {
   const [cart, setCart] = useState<Cart>({ 0: 1 }),
     [favorites, fav] = useState<number[]>([]),
@@ -54,7 +44,7 @@ export default function Home() {
     [panel, show] = useState(""),
     [selected, select] = useState(0),
     [address, locate] = useState(["Ouaga 2000", "Près du rond-point"]),
-    [orders, list] = useState<Order[]>([]),
+    [orders, list] = useState<TrackedOrder[]>([]),
     [draft, setDraft] = useState<Order>(),
     [error, warn] = useState(""),
     [busy, wait] = useState(false),
@@ -69,23 +59,40 @@ export default function Home() {
       if (data) {
         quote(data.cart);
         setCart(data.cart);
-        fav(data.favorites);
+        if (Array.isArray(data.favorites))
+          fav(data.favorites.filter((id: number) => menu[id]));
+        if (
+          Array.isArray(data.address) &&
+          data.address.length === 2 &&
+          data.address.every((s: unknown) => typeof s === "string")
+        )
+          locate(data.address);
       }
     } catch {}
     init(true);
   }, []);
   useEffect(() => {
-    if (ready) localStorage.yami = JSON.stringify({ cart, favorites });
-  }, [cart, favorites, ready]);
+    if (ready) localStorage.yami = JSON.stringify({ cart, favorites, address });
+  }, [cart, favorites, address, ready]);
   useEffect(() => {
     if (panel) modal.current?.showModal();
     else modal.current?.close();
     warn("");
-    if (panel === "Mes commandes" || panel === "Notifications")
-      api()
-        .then(list)
-        .catch(() => warn("Historique indisponible."));
   }, [panel]);
+  const tracking = panel === "Mes commandes" || panel === "Notifications";
+  const { refresh, offline } = usePolling(tracking, list);
+  async function cancel(id: string) {
+    wait(true);
+    warn("");
+    try {
+      await api({ id, status: "annulee" }, "PATCH");
+    } catch {
+      warn("Annulation impossible : la commande a déjà évolué.");
+    } finally {
+      await refresh();
+      wait(false);
+    }
+  }
   function browse(value = "", cat = 0) {
     search(value);
     filter(cat);
@@ -515,12 +522,14 @@ export default function Home() {
             </button>
           </>
         )}
-        {(panel === "Mes commandes" || panel === "Notifications") &&
+        {tracking &&
           (orders.length ? (
             orders.map((o) => (
               <div key={o.id}>
                 <hr />
-                <strong>Simulation confirmée · #{o.id.slice(0, 6)}</strong>
+                <strong>
+                  {labels[current(o.events)]} · #{o.id.slice(0, 6)}
+                </strong>
                 <p>
                   {new Date(o.time).toLocaleString("fr-FR")} · {money(o.total)}
                 </p>
@@ -532,6 +541,17 @@ export default function Home() {
                       </div>
                     ))}
                     <p>{o.address}</p>
+                    <Timeline order={o} />
+                    {nextMoves(current(o.events), "client").map((m) => (
+                      <button
+                        key={m.to}
+                        className="ghost"
+                        disabled={busy}
+                        onClick={() => cancel(o.id)}
+                      >
+                        Annuler la commande
+                      </button>
+                    ))}
                   </>
                 )}
               </div>
@@ -545,6 +565,9 @@ export default function Home() {
             <button onClick={() => show("Mes commandes")}>
               Mes commandes <ChevronRight />
             </button>
+            <a href="/pro">
+              Espace pro (démo) <ChevronRight />
+            </a>
             <hr />
             <strong>Mes favoris</strong>
             {favorites.length ? (
@@ -565,6 +588,7 @@ export default function Home() {
             )}
           </>
         )}
+        {tracking && offline && <p role="alert">Historique indisponible.</p>}
         {error && <p role="alert">{error}</p>}
       </dialog>
     </>

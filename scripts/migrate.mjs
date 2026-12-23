@@ -21,6 +21,7 @@ try {
   await sql.transaction([
     ...commands.map((command) => sql.query(command)),
     sql`SELECT id, owner, payload, created, confirmed FROM demo_orders LIMIT 0`,
+    sql`SELECT order_id, step, status, at FROM demo_events LIMIT 0`,
   ]);
   console.log("Schéma des commandes vérifié.");
 } catch {

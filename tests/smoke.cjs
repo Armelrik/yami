@@ -22,7 +22,16 @@ const { chromium } = require("playwright-core");
         .waitFor();
       await click("Commander");
       await click("Confirmer la simulation");
-      await p.getByText(/Simulation confirmée/).waitFor();
+      await p.getByText(/Commande reçue · #/).waitFor();
+      await p.goto("http://localhost:3000/pro");
+      await click("Le Maquis");
+      for (let step of ["Accepter", "Marquer prête"]) await click(step);
+      await click("Livreur");
+      for (let step of ["Récupérer", "Marquer livrée"]) await click(step);
+      await p.getByText("Aucune commande à traiter.").waitFor();
+      await p.goto("http://localhost:3000");
+      await click(/commandes$/i);
+      await p.getByText(/Livrée · #/).waitFor();
       console.log(width, "ok");
     }
   } finally {

@@ -1,3 +1,4 @@
+import type { OrderEvent } from "./flow";
 export const restaurants = ["Chez Awa", "Le Maquis", "Chez Fati"];
 export const categories = [
   "Tout",
@@ -95,3 +96,4 @@ export type Order = ReturnType<typeof quote> & {
   address: string;
   time: number;
 };
+export type TrackedOrder = Order & { events: OrderEvent[] };
