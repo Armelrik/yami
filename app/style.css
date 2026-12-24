@@ -1085,3 +1085,17 @@ main.pro:has(.office) {
 #plats .head h2 {
   margin: 1.24rem 0 0.92rem;
 }
+.alerts {
+  margin: 1rem 0;
+}
+.alerts strong {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+.alerts .cta {
+  margin-top: 0.8rem;
+}
+.alerts p {
+  margin: 0.6rem 0 0;
+}

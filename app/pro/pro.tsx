@@ -18,6 +18,7 @@ import AccountBox, {
 import { api, usePolling } from "../client";
 import Hours from "../hours";
 import { usePages } from "../admin/pager";
+import Alerts from "../alerts";
 import Shell from "../shell";
 export default function Pro() {
   const [me, setMe] = useAccount();
@@ -175,6 +176,7 @@ export function Board({ me }: { me: Me }) {
         Gardez cet écran affiché : il s’actualise toutes les 5 secondes et sonne
         à chaque nouvelle commande.
       </p>
+      <Alerts />
       {error && <p role="alert">{error}</p>}
       {offline && (
         <p role="alert">Commandes indisponibles. Nouvel essai en cours.</p>

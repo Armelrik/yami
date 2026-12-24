@@ -1,0 +1,30 @@
+{
+  "name": "Yami Pro",
+  "short_name": "Yami Pro",
+  "id": "/pro",
+  "start_url": "/pro",
+  "scope": "/",
+  "lang": "fr",
+  "display": "standalone",
+  "background_color": "#fff6e8",
+  "theme_color": "#e4000d",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

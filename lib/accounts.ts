@@ -91,7 +91,10 @@ export async function readSession(token: string, now = Date.now()) {
   );
   return row ? toAccount(row) : null;
 }
+// Se déconnecter coupe aussi les notifications de l'appareil. Une session
+// simplement expirée les laisse : un restaurant ne doit pas rater de commande.
 export async function closeSession(token: string) {
+  await query("DELETE FROM push_devices WHERE session=$1", [hash(token)]);
   await query("DELETE FROM sessions WHERE token=$1", [hash(token)]);
 }
 // Mots de passe du personnel.
@@ -121,6 +124,7 @@ export async function setPassword(id: string, password: string) {
     await seal(password),
     id,
   ]);
+  await query("DELETE FROM push_devices WHERE account_id=$1", [id]);
   await query("DELETE FROM sessions WHERE account_id=$1", [id]);
 }
 // Attribue un rôle avec un nouveau mot de passe et ferme les sessions ouvertes.
@@ -140,12 +144,14 @@ export async function grant(
     [String(id), await seal(password), restaurant],
   );
   await query("UPDATE accounts SET role=$1 WHERE id=$2", [role, String(id)]);
+  await query("DELETE FROM push_devices WHERE account_id=$1", [String(id)]);
   await query("DELETE FROM sessions WHERE account_id=$1", [String(id)]);
   return password;
 }
 export async function revoke(id: string) {
   await query("UPDATE accounts SET role='client' WHERE id=$1", [id]);
   await query("DELETE FROM staff_access WHERE account_id=$1", [id]);
+  await query("DELETE FROM push_devices WHERE account_id=$1", [id]);
   await query("DELETE FROM sessions WHERE account_id=$1", [id]);
 }
 export async function listStaff() {

@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import type { Role } from "../lib/access";
+import { linkDevice } from "./alerts";
 import { api, reason } from "./client";
 export type Me = { phone: string; role: Role; restaurant: string | null };
 type Session = { account: Me | null; sms: boolean };
@@ -111,6 +112,7 @@ export function PasswordForm() {
           ) {
             form.reset();
             finish(true);
+            linkDevice().catch(() => {});
           }
         }}
       >

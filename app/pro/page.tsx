@@ -4,6 +4,7 @@ import Pro from "./pro";
 export const dynamic = "force-dynamic";
 export const metadata = {
   title: "Espace pro • Yami",
+  manifest: "/pro.webmanifest",
   robots: { index: false },
 };
 export default async function Page() {

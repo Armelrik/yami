@@ -71,6 +71,10 @@ ALTER TABLE restaurants ADD COLUMN IF NOT EXISTS hours text;
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS commission integer;
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS total integer;
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS dishes integer;
+CREATE TABLE IF NOT EXISTS push_devices(
+ endpoint text PRIMARY KEY, account_id text NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+ session text NOT NULL, keys text NOT NULL, created bigint NOT NULL
+);
 CREATE TABLE IF NOT EXISTS settlements(
  id text PRIMARY KEY, kind text NOT NULL, target text NOT NULL, amount integer NOT NULL,
  note text NOT NULL, author text NOT NULL, cancelled integer NOT NULL DEFAULT 0, created bigint NOT NULL

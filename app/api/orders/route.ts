@@ -1,3 +1,4 @@
+import { after } from "next/server";
 import { parseCode, parsePhone, quote } from "../../../lib/core";
 import { can } from "../../../lib/access";
 import { getCatalog } from "../../../lib/catalog";
@@ -13,6 +14,7 @@ import {
   staffQueue,
   takeDelivery,
 } from "../../../lib/store";
+import { announce } from "../../../lib/push";
 import { allowed, current, moves, type Status } from "../../../lib/flow";
 import { clientIp, currentAccount, guestId } from "../../../lib/identity";
 const uuid = /^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
@@ -26,6 +28,16 @@ async function identify() {
   const id = account?.id ?? (await guestId());
   return { account, client: { role: "client" as const, id } };
 }
+// Part après la réponse : une panne d'envoi ne bloque jamais une commande.
+const notify = (id: string, status: Status, actor?: string) =>
+  after(async () => {
+    try {
+      const found = await find(id);
+      if (found) await announce(found, status, actor);
+    } catch {
+      console.error("Notifications indisponibles");
+    }
+  });
 export async function GET(req: Request) {
   const { account, client } = await identify();
   const headers = { "Cache-Control": "private, no-store" };
@@ -41,13 +53,18 @@ export async function POST(req: Request) {
   const input = await req.json().catch(() => null);
   if (!input) return fail(400, "Demande invalide.");
   if (typeof input.id === "string" && uuid.test(input.id)) {
+    // Un nouvel essai après une coupure ne prévient pas deux fois.
+    const known = await find(input.id);
     const result = await confirmOrder(client.id, input.id);
     if (result === "promo")
       return fail(
         409,
         "Ce code promo vient d’être épuisé ou utilisé avec ce numéro. Revenez au panier.",
       );
-    if (result === "ok") await purge();
+    if (result === "ok") {
+      await purge();
+      if (!known) notify(input.id, "recue");
+    }
     return Response.json({ ok: result === "ok" });
   }
   const phone = parsePhone(input.phone);
@@ -128,5 +145,6 @@ export async function PATCH(req: Request) {
     }))
   )
     return new Response(null, { status: 409 });
+  notify(input.id, status, account?.id);
   return Response.json({ ok: true });
 }

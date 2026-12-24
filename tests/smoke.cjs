@@ -128,6 +128,58 @@ const PASSWORD = "motdepasse-test";
     )
       throw Error("Fiche non conservée");
     const kitchen = await login("70000001", cook);
+    // Notifications : abonnement simulé, puis vraie réception par sw.js.
+    await kitchen.context().grantPermissions(["notifications"], {
+      origin: BASE,
+    });
+    await kitchen.evaluate(() => {
+      const code = (n) =>
+        btoa(String.fromCharCode(...Array(n).fill(4)))
+          .replaceAll("+", "-")
+          .replaceAll("/", "_")
+          .replaceAll("=", "");
+      let current = null;
+      PushManager.prototype.getSubscription = async () => current;
+      PushManager.prototype.subscribe = async ({ applicationServerKey }) => {
+        if (applicationServerKey.length !== 87) throw Error("Clé absente");
+        const endpoint = "https://fcm.googleapis.com/fcm/send/essai";
+        return (current = {
+          endpoint,
+          toJSON: () => ({
+            endpoint,
+            keys: { p256dh: code(65), auth: code(16) },
+          }),
+          unsubscribe: async () => !(current = null),
+        });
+      };
+    });
+    await kitchen.tap("Activer les notifications");
+    await kitchen.getByText("Notifications activées").waitFor();
+    await kitchen.shot("notifications");
+    const cdp = await kitchen.context().newCDPSession(kitchen);
+    const worker = new Promise((done) =>
+      cdp.on("ServiceWorker.workerRegistrationUpdated", (e) => {
+        if (e.registrations[0]) done(e.registrations[0].registrationId);
+      }),
+    );
+    await cdp.send("ServiceWorker.enable");
+    await cdp.send("ServiceWorker.deliverPushMessage", {
+      origin: BASE,
+      registrationId: await worker,
+      data: JSON.stringify({
+        title: "Nouvelle commande",
+        body: "Le Maquis",
+        tag: "essai",
+        url: "/pro",
+      }),
+    });
+    await kitchen.waitForFunction(async () => {
+      const r = await navigator.serviceWorker.ready;
+      const [n] = await r.getNotifications();
+      return n?.title === "Nouvelle commande" && n.data === "/pro";
+    });
+    await kitchen.tap("Désactiver");
+    await kitchen.getByText("Activer les notifications").waitFor();
     await kitchen.getByText("Fermé · Ouvrir aux commandes").click();
     await kitchen.getByText("Ouvert · Fermer").waitFor();
     // Une plage qui s'ouvre dans deux heures coupe les commandes, puis on la retire.
