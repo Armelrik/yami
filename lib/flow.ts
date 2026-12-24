@@ -27,6 +27,14 @@ export function readyText(events: OrderEvent[], now = Date.now()) {
     ? "vers " + hour(last.ready)
     : "d’un moment à l’autre";
 }
+// Dix minutes de plus, comptées de maintenant si l'heure est déjà passée ; null
+// si la commande ne se prépare plus ou après deux heures de préparation.
+export function postponed(events: OrderEvent[], now = Date.now()) {
+  const last = events.at(-1);
+  if (last?.status !== "acceptee") return null;
+  const ready = Math.max(last.ready ?? 0, now) + 10 * 60000;
+  return ready <= last.at + 120 * 60000 ? ready : null;
+}
 export const path: Status[] = [
   "recue",
   "acceptee",

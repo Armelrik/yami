@@ -8,6 +8,7 @@ import {
   nextMoves,
   type Status,
   delays,
+  postponed,
   readyText,
 } from "../../lib/flow";
 import AccountBox, {
@@ -18,7 +19,7 @@ import AccountBox, {
   type Me,
 } from "../account";
 import { isTrial } from "../../lib/launch";
-import { api, usePolling } from "../client";
+import { api, reason, usePolling } from "../client";
 import type { DishRequest } from "../../lib/requests";
 import Dishes from "../admin/dishes";
 import Hours from "../hours";
@@ -190,14 +191,19 @@ export function Board({ me }: { me: Me }) {
       (me.role === "admin" ? "Administration" : "Espace pro") +
       " • Yami";
   }, [orders]);
-  async function move(id: string, status: Status, minutes?: number) {
+  function move(id: string, status: Status, minutes?: number) {
     if (status === "annulee" && !confirm("Annuler cette commande ?")) return;
+    return change({ id, status, minutes });
+  }
+  async function change(body: object) {
     wait(true);
     warn("");
     try {
-      await api({ id, status, minutes }, "PATCH");
-    } catch {
-      warn("Action refusée : la commande a peut-être déjà évolué.");
+      await api(body, "PATCH");
+    } catch (e) {
+      warn(
+        reason(e) ?? "Action refusée : la commande a peut-être déjà évolué.",
+      );
     } finally {
       await refresh();
       wait(false);
@@ -259,6 +265,18 @@ export function Board({ me }: { me: Me }) {
           </p>
           {readyText(o.events) && (
             <p className="notice">À finir {readyText(o.events)}</p>
+          )}
+          {postponed(o.events) && (
+            <button
+              className="ghost"
+              style={{ marginTop: "0.8rem" }}
+              disabled={busy}
+              onClick={() =>
+                change({ id: o.id, later: o.events.at(-1)!.ready ?? 0 })
+              }
+            >
+              Ajouter 10 minutes
+            </button>
           )}
           {current(o.events) === "recue" && (
             <>

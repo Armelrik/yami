@@ -11,6 +11,7 @@ import {
   history,
   purge,
   save,
+  postpone,
   staffQueue,
   takeDelivery,
 } from "../../../lib/store";
@@ -19,6 +20,7 @@ import {
   allowed,
   current,
   delays,
+  postponed,
   moves,
   type Status,
 } from "../../../lib/flow";
@@ -128,10 +130,36 @@ export async function POST(req: Request) {
   await save(client.id, order);
   return Response.json(order);
 }
+// { id, later } : dix minutes de plus ; later est l'heure affichée, 0 sans heure.
+async function delay(
+  { id, later }: { id: unknown; later: unknown },
+  account: Awaited<ReturnType<typeof currentAccount>>,
+) {
+  if (typeof id !== "string" || !uuid.test(id) || !Number.isSafeInteger(later))
+    return new Response(null, { status: 400 });
+  const found = await find(id);
+  if (!found) return new Response(null, { status: 404 });
+  if (!account || !can(account, "prepare", found))
+    return new Response(null, { status: 403 });
+  const ready = postponed(found.order.events);
+  if (!ready) return fail(409, "Le délai ne peut plus être allongé.");
+  if (!(await postpone(id, later as number, ready)))
+    return new Response(null, { status: 409 });
+  after(async () => {
+    try {
+      const fresh = await find(id);
+      if (fresh) await tellClient(fresh, "retard");
+    } catch {
+      console.error("Notifications indisponibles");
+    }
+  });
+  return Response.json({ ok: true });
+}
 export async function PATCH(req: Request) {
   if (!isJson(req)) return new Response(null, { status: 415 });
   const { account, client } = await identify();
   const input = await req.json().catch(() => null);
+  if (input?.later !== undefined) return delay(input, account);
   const status = input?.status as Status;
   const move =
     typeof status === "string" && Object.hasOwn(moves, status)

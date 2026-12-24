@@ -202,6 +202,16 @@ export async function takeDelivery(id: string, courier: string) {
   return rows[0]?.courier === courier;
 }
 // La clé (order_id, step) arbitre deux transitions simultanées : une seule passe.
+// Ne change l'heure que si elle est encore celle vue à l'écran : deux appuis ou
+// deux appareils n'ajoutent pas deux délais.
+export async function postpone(id: string, seen: number, ready: number) {
+  const rows = await query(
+    `UPDATE order_events SET ready=$1 WHERE order_id=$2 AND status='acceptee' AND coalesce(ready,0)=$3
+     AND NOT EXISTS(SELECT 1 FROM order_events x WHERE x.order_id=$2 AND x.step>order_events.step) RETURNING step`,
+    [ready, id, seen],
+  );
+  return rows.length > 0;
+}
 export async function advance(id: string, step: number, event: OrderEvent) {
   const rows = await query(
     "INSERT INTO order_events(order_id,step,status,at,ready) VALUES($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING RETURNING step",

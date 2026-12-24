@@ -445,6 +445,30 @@ const PASSWORD = "motdepasse-test";
       await kitchen.shot("preparation");
       await client.getByText("En préparation · " + id).waitFor();
       await client.getByText(/^vers \d\d:\d\d$/).waitFor();
+      const planned = client.getByText(/^vers \d\d:\d\d$/),
+        before = await planned.textContent();
+      const refused = await client.evaluate(
+        async (short) => {
+          const list = await fetch("/api/orders").then((r) => r.json());
+          const o = list.find((x) => x.id.startsWith(short));
+          const r = await fetch("/api/orders", {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ id: o.id, later: o.events[0].ready }),
+          });
+          return r.status;
+        },
+        id.replace("#", ""),
+      );
+      if (refused !== 403) throw Error("Délai modifiable par le client");
+      await card(kitchen).getByText("Ajouter 10 minutes").click();
+      await client.waitForFunction(
+        (old) =>
+          [...document.querySelectorAll(".timeline time")].some(
+            (t) => /^vers/.test(t.textContent) && t.textContent !== old,
+          ),
+        before,
+      );
       await client.shot("delai" + width, false);
       await card(kitchen).getByText("Marquer prête").click();
       const courier = await login("70000002", rider);

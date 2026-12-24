@@ -74,6 +74,11 @@ test("suivi client : ses seules commandes, sans relancer un appareil disparu", a
   ] as const)
     await p.tellClient(found, status, send);
   assert.deepEqual(seen, Array(5).fill("a"));
+  assert.equal(await p.tellClient(found, "retard", send), 1);
+  assert.match(
+    texts,
+    /pris du retard\. Votre commande sera prête vers 19:40\./,
+  );
   assert.match(texts, /Elle sera prête vers 19:40\./);
   assert.match(texts, /Préparez 3\s500\sF CFA/);
   for (const secret of ["Secrète", "70999999", "Koulouba"])

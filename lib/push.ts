@@ -217,12 +217,16 @@ export async function tellClient(
     owner,
     rider,
   }: { order: TrackedOrder; owner: string; rider?: Rider },
-  status: Status,
+  status: Status | "retard",
   send?: Deliver,
 ) {
   const shop = order.restaurantName,
     ready = readyText(order.events);
-  const messages: Partial<Record<Status, [string, string]>> = {
+  const messages: Partial<Record<typeof status, [string, string]>> = {
+    retard: [
+      "Un peu plus de temps",
+      `${shop} a pris du retard. Votre commande sera prête ${ready}.`,
+    ],
     acceptee: [
       "Commande acceptée",
       `${shop} prépare votre commande.${ready && ` Elle sera prête ${ready}.`}`,

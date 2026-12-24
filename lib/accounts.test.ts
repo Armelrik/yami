@@ -102,7 +102,12 @@ test("le personnel ne voit que le nécessaire", async () => {
   await s.advance(id, 1, { status: "acceptee", at: 1, ready: 9 });
   const [cooking] = await s.history("invite");
   assert.deepEqual(cooking.events, [{ status: "acceptee", at: 1, ready: 9 }]);
+  // Un second appui sur la même heure est sans effet.
+  assert.ok(await s.postpone(id, 9, 19));
+  assert.ok(!(await s.postpone(id, 9, 29)));
+  assert.equal((await s.history("invite"))[0].events[0].ready, 19);
   await s.advance(id, 2, { status: "prete", at: 2 });
+  assert.ok(!(await s.postpone(id, 19, 29)));
   assert.equal((await s.staffQueue(awa)).length, 0);
   const [open] = await s.staffQueue(c1);
   assert.deepEqual([open.address, open.phone], ["Koulouba", ""]);

@@ -7,6 +7,7 @@ import {
   moves,
   nextMoves,
   path,
+  postponed,
   readyText,
 } from "./flow";
 import { can } from "./access";
@@ -20,6 +21,14 @@ test("le parcours nominal s’enchaîne sans saut", () => {
     cooking = [{ status: "acceptee" as const, at: 1, ready }];
   assert.equal(readyText(cooking, ready - 1), "vers 19:40");
   assert.equal(readyText(cooking, ready), "d’un moment à l’autre");
+  // Dix minutes de plus : depuis l'heure prévue, ou depuis maintenant si passée.
+  const min = 60000,
+    late = (now: number) =>
+      postponed([{ ...cooking[0], at: ready - 30 * min }], now);
+  assert.equal(late(ready - 5 * min), ready + 10 * min);
+  assert.equal(late(ready + 5 * min), ready + 15 * min);
+  assert.equal(late(ready + 81 * min), null);
+  assert.equal(postponed([...cooking, { status: "prete", at: 2 }], 3), null);
   assert.equal(readyText([{ status: "acceptee", at: 1 }]), "");
   assert.equal(readyText([...cooking, { status: "prete", at: 2 }], 0), "");
 });
