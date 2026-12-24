@@ -2,4 +2,5 @@
 <resources>
     <color name="rouge">#E4000D</color>
     <color name="creme">#FFFBF4</color>
+    <color name="logo">#FFF5DF</color>
 </resources>

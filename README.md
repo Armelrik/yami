@@ -44,7 +44,7 @@ Sans DATABASE_URL, le serveur utilise SQLite dans .data. Les photos sont réduit
 
 ## Application Android
 
-Le dossier android/ contient une Trusted Web Activity : l’application (bf.yami.app) affiche le site en plein écran et suit ses mises à jour. Compilation avec le SDK Android 36 et Java 21 : `cd android && gradle :app:assembleRelease :app:bundleRelease`. La clé d’envoi reste hors du dépôt : `android/signature.properties` (ou le fichier désigné par YAMI_SIGNING) contient storeFile, storePassword et keyAlias. Augmenter versionCode à chaque envoi.
+Le dossier android/ contient une Trusted Web Activity : l’application (bf.yami.app) affiche le site en plein écran et suit ses mises à jour. Compilation avec le SDK Android 36 et Java 21 : `cd android && gradle :app:assembleRelease :app:bundleRelease`. La clé d’envoi reste hors du dépôt : `android/signature.properties` (ou le fichier désigné par YAMI_SIGNING) contient storeFile, storePassword et keyAlias. Augmenter versionCode à chaque envoi. Avant de livrer un APK, lancer `gradle :app:testDebugUnitTest`, qui ouvre l’application sous Android 7 à 15 et dessine l’écran de lancement image par image dans `android/app/build/`.
 
 public/.well-known/assetlinks.json doit lister l’empreinte SHA-256 de la clé d’envoi et celle de la signature Google Play ; sinon une barre d’adresse apparaît dans l’application. Changer de domaine demande une nouvelle version (app/build.gradle et res/xml/shortcuts.xml).
 

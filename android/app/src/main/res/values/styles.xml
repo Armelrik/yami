@@ -4,4 +4,8 @@
         <item name="android:colorPrimary">@color/rouge</item>
         <item name="android:colorAccent">@color/rouge</item>
     </style>
+    <style name="Lancement" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/rouge</item>
+        <item name="android:colorPrimary">@color/rouge</item>
+    </style>
 </resources>

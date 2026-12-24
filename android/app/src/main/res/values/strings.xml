@@ -3,4 +3,7 @@
     <string name="app_name">Yami</string>
     <string name="raccourci_commandes">Mes commandes</string>
     <string name="raccourci_pro">Espace pro</string>
+    <string name="slogan">Vos plats préférés, livrés à Ouaga</string>
+    <string name="version">Version %1$s</string>
+    <string name="mention">by Angele</string>
 </resources>
