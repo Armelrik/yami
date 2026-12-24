@@ -28,7 +28,9 @@ Codes promo (lib/promos.ts) : créés dans /admin, une utilisation par numéro e
 
 Avis (lib/reviews.ts) : une note par commande livrée, publiée sans nom. L’administrateur peut masquer un commentaire, pas retirer la note.
 
-Comptes (lib/reports.ts) : l’administrateur voit par période les espèces encaissées par livreur et le montant à verser à chaque restaurant (prix des plats, sans commission ; Yami prend les réductions à sa charge), à la date de livraison (heure de Ouagadougou, UTC).
+Comptes (lib/reports.ts) : l’administrateur voit par période les espèces encaissées par livreur et le montant à verser à chaque restaurant (prix des plats moins la commission ; Yami prend les réductions à sa charge), à la date de livraison (heure de Ouagadougou, UTC).
+
+Commissions (lib/commissions.ts) : un taux général et, au besoin, un taux par restaurant, réglés dans /admin. Le montant est figé dans orders.commission à la commande ; les commandes antérieures à cette colonne comptent pour zéro. Les taux ne sont envoyés qu’à l’administrateur.
 
 ## Données
 

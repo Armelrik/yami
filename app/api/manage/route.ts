@@ -11,6 +11,7 @@ import {
 } from "../../../lib/catalog";
 import { createPromo, listPromos, setPromo } from "../../../lib/promos";
 import { allReviews, hideReview } from "../../../lib/reviews";
+import { getRates, isRate, saveRates } from "../../../lib/commissions";
 import { grant, listStaff, revoke } from "../../../lib/accounts";
 import { can } from "../../../lib/access";
 import {
@@ -35,12 +36,16 @@ export async function GET() {
   const catalog = await getCatalog();
   const headers = { "Cache-Control": "private, no-store" };
   if (can(me, "admin")) {
-    const [staff, promos, reviews] = await Promise.all([
+    const [staff, promos, reviews, rates] = await Promise.all([
       listStaff(),
       listPromos(),
       allReviews(),
+      getRates(),
     ]);
-    return Response.json({ ...catalog, staff, promos, reviews }, { headers });
+    return Response.json(
+      { ...catalog, staff, promos, reviews, rates },
+      { headers },
+    );
   }
   return Response.json(
     {
@@ -221,6 +226,21 @@ export async function POST(req: Request) {
       if (!code || typeof input.value !== "boolean")
         return fail(400, "Demande invalide.");
       await setPromo(code, input.value);
+      return ok;
+    }
+    case "commissions": {
+      const shops = Object.entries(input.shops ?? {});
+      if (
+        !isRate(input.base) ||
+        !shops.every(
+          ([id, rate]) => isRate(rate) && restaurants.some((r) => r.id === id),
+        )
+      )
+        return fail(400, "Taux invalide : de 0 à 100 %.");
+      await saveRates({
+        base: input.base,
+        shops: Object.fromEntries(shops) as Record<string, number>,
+      });
       return ok;
     }
     case "review":

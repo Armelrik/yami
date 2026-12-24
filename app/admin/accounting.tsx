@@ -102,24 +102,29 @@ export default function Accounting() {
               <div className="row">
                 <div>
                   <strong>{r.name}</strong>
-                  {count(r.orders)}
+                  {count(r.orders)} · plats {money(r.dishes)}
+                  {r.commission > 0 && ` · commission ${money(r.commission)}`}
                 </div>
-                <strong>{money(r.dishes)}</strong>
+                <strong>{money(r.dishes - r.commission)}</strong>
               </div>
             </article>
           ))}
           <p>
-            Prix des plats sans commission. Yami prend les réductions à sa
-            charge : le restaurant touche le prix complet.
+            Prix des plats moins la commission. Yami prend les réductions à sa
+            charge.
           </p>
           <div className="totals">
             <div>
               À verser aux restaurants
-              <span>{money(data.total.dishes)}</span>
+              <span>{money(data.total.dishes - data.total.commission)}</span>
             </div>
             <div>
               Reste à Yami
-              <span>{money(data.total.cash - data.total.dishes)}</span>
+              <span>
+                {money(
+                  data.total.cash - data.total.dishes + data.total.commission,
+                )}
+              </span>
             </div>
           </div>
           <p>Avant la rémunération des livreurs.</p>

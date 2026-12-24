@@ -16,6 +16,7 @@ const blank = () => ({
   delivery: 0,
   service: 0,
   discount: 0,
+  commission: 0,
   cash: 0,
 });
 export type Sums = ReturnType<typeof blank>;
@@ -27,7 +28,7 @@ export type Report = {
 // Commandes livrées entre deux jours inclus, à la date de livraison.
 export async function report(from: number, to: number): Promise<Report> {
   const rows = await query(
-    `SELECT o.payload,o.restaurant,r.name,d.courier,a.phone FROM order_events e
+    `SELECT o.payload,o.commission,o.restaurant,r.name,d.courier,a.phone FROM order_events e
      JOIN orders o ON o.id=e.order_id JOIN restaurants r ON r.id=o.restaurant
      LEFT JOIN deliveries d ON d.order_id=o.id LEFT JOIN accounts a ON a.id=d.courier
      WHERE e.status='livree' AND e.at>=$1 AND e.at<$2`,
@@ -53,6 +54,7 @@ export async function report(from: number, to: number): Promise<Report> {
       sums.delivery += o.delivery;
       sums.service += o.service;
       sums.discount += o.discount;
+      sums.commission += Number(row.commission ?? 0);
       sums.cash += o.total;
     }
   }

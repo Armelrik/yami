@@ -22,17 +22,21 @@ import { api, usePolling } from "../client";
 import Hours from "../hours";
 import Picture from "../picture";
 import Shell from "../shell";
+import type { Rates } from "../../lib/commissions";
 import Accounting from "./accounting";
+import Commissions from "./commissions";
 import { Promos, Reviews, type AdminReview } from "./offers";
 type Data = Catalog & {
   staff: (Me & { id: string })[];
   promos: Promo[];
   reviews: AdminReview[];
+  rates: Rates;
 };
 type Send = (body: object) => Promise<any>;
 const tabs = [
   "Commandes",
   "Comptes",
+  "Commissions",
   "Carte",
   "Promos",
   "Avis",
@@ -116,11 +120,18 @@ function Panel() {
       {tab === 1 && <Accounting />}
       {data && (
         <fieldset disabled={busy}>
-          {tab === 2 && <Menu data={data} run={run} />}
-          {tab === 3 && <Promos promos={data.promos} run={run} />}
-          {tab === 4 && <Reviews reviews={data.reviews} run={run} />}
-          {tab === 5 && <Staff data={data} run={run} />}
-          {tab === 6 && <Options data={data} run={run} />}
+          {tab === 2 && (
+            <Commissions
+              rates={data.rates}
+              restaurants={data.restaurants}
+              run={run}
+            />
+          )}
+          {tab === 3 && <Menu data={data} run={run} />}
+          {tab === 4 && <Promos promos={data.promos} run={run} />}
+          {tab === 5 && <Reviews reviews={data.reviews} run={run} />}
+          {tab === 6 && <Staff data={data} run={run} />}
+          {tab === 7 && <Options data={data} run={run} />}
         </fieldset>
       )}
     </>

@@ -56,6 +56,12 @@ const PASSWORD = "motdepasse-test";
     const cook = await access("70000001", "Restaurant", "Le Maquis"),
       rider = await access("70000002", "Livreur");
     await admin.shot("equipe");
+    await admin.tap("Commissions");
+    await admin.getByLabel("Taux général").fill("10");
+    await admin.getByLabel("Taux de Le Maquis").fill("12.5");
+    await admin.tap("Enregistrer les taux");
+    await admin.getByText("Taux enregistrés.").waitFor();
+    await admin.shot("commissions");
     await admin.tap("Promos");
     await admin.getByLabel("Code", { exact: true }).fill("test20");
     await admin.getByLabel("Valeur").fill("20");
@@ -196,10 +202,10 @@ const PASSWORD = "motdepasse-test";
     await admin
       .getByRole("article")
       .filter({ hasText: "Le Maquis" })
-      .getByText("3 000 F CFA", { exact: true })
+      .getByText("2 624 F CFA", { exact: true })
       .waitFor();
-    // Réduction de 300 F à la charge de Yami : 4 300 − 3 000.
-    await admin.getByText("1 300 F CFA", { exact: true }).waitFor();
+    // Commission propre au Maquis : 12,5 % de 1 500 F, arrondi à 188 F, deux fois.
+    await admin.getByText("1 676 F CFA", { exact: true }).waitFor();
     await admin.shot("comptes");
     const rated = await open("/restaurant/1");
     await rated.getByText("★ 4,5 (2 avis)").waitFor();

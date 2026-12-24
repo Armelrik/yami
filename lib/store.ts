@@ -2,6 +2,7 @@ import { zoneOf, type Order, type TrackedOrder } from "./core";
 import type { OrderEvent, Status } from "./flow";
 import type { Account } from "./accounts";
 import { query } from "./db";
+import { commission } from "./commissions";
 import { claimPromo, releasePromo } from "./promos";
 type Row = Record<string, unknown>;
 const DAY = 86400000;
@@ -19,10 +20,12 @@ const toOrder = (r: Row, steps: Row[]): TrackedOrder => ({
     .filter((e) => e.order_id === r.id)
     .map((e) => ({ status: e.status as Status, at: Number(e.at) })),
 });
+// La commission est figée ici, dans sa propre colonne : ni le client ni la
+// cuisine ne la reçoivent, et un nouveau taux ne change pas les comptes passés.
 export async function save(owner: string, o: Order) {
   const { id, customer, phone, address, time, ...payload } = o;
   await query(
-    "INSERT INTO orders(id,owner,restaurant,customer,phone,address,payload,created) VALUES($1,$2,$3,$4,$5,$6,$7,$8)",
+    "INSERT INTO orders(id,owner,restaurant,customer,phone,address,payload,created,commission) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)",
     [
       id,
       owner,
@@ -32,6 +35,7 @@ export async function save(owner: string, o: Order) {
       address,
       JSON.stringify(payload),
       time,
+      await commission(o.lines[0].restaurant, o.subtotal),
     ],
   );
 }

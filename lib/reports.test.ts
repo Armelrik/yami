@@ -45,6 +45,7 @@ test("comptes : seules les livraisons de la période comptent", async () => {
     delivery: 1000,
     service: 200,
     discount: 500,
+    commission: 0,
     cash: 5700,
   });
   assert.equal(one.couriers[0].name, "+22660000001");

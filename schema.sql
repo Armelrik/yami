@@ -68,6 +68,7 @@ CREATE INDEX IF NOT EXISTS reviews_restaurant ON reviews(restaurant, created DES
 ALTER TABLE restaurants ADD COLUMN IF NOT EXISTS description text;
 ALTER TABLE restaurants ADD COLUMN IF NOT EXISTS zone text;
 ALTER TABLE restaurants ADD COLUMN IF NOT EXISTS hours text;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS commission integer;
 ALTER TABLE dishes ADD COLUMN IF NOT EXISTS description text;
 INSERT INTO restaurants(id,name,image,created) VALUES
  ('0','Chez Awa','/6.webp',0),('1','Le Maquis','/7.webp',1),('2','Chez Fati','/8.webp',2)
