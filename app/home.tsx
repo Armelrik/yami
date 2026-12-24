@@ -28,6 +28,7 @@ import {
   usable,
   type Cart,
   type Catalog,
+  type Dish,
   type Order,
   type Review,
   type TrackedOrder,
@@ -38,6 +39,7 @@ import AccountBox, { useAccount } from "./account";
 import Picture from "./picture";
 import { ReviewForm, ReviewList, Stars } from "./reviews";
 import Timeline from "./timeline";
+const PER_VIEW = 9;
 export default function Home({
   catalog,
   focus,
@@ -59,7 +61,7 @@ export default function Home({
     [favorites, fav] = useState<string[]>([]),
     [query, search] = useState(""),
     [category, filter] = useState(0),
-    [all, expand] = useState(false),
+    [count, expand] = useState(PER_VIEW),
     [panel, show] = useState(""),
     [selected, select] = useState(""),
     [address, locate] = useState(["", ""]),
@@ -131,6 +133,7 @@ export default function Home({
   function browse(value = "", cat = 0) {
     search(value);
     filter(cat);
+    expand(PER_VIEW);
     show("");
   }
   function scroll() {
@@ -201,7 +204,54 @@ export default function Home({
         normalize(query.trim()),
       ),
   );
-  const short = !page && !query && !category && !all && matches.length > 9;
+  // Sans recherche ni catégorie, la carte est rangée par catégorie : complète
+  // chez un restaurant, limitée à trois catégories de trois plats à l'accueil.
+  const present = [...new Set(listed.map((d) => d.category))];
+  const groups =
+    !query.trim() &&
+    !category &&
+    (page ? present.sort((a, b) => a - b) : present.slice(0, 3));
+  const card = (d: Dish) => (
+    <article key={d.id}>
+      <button
+        className="dish"
+        onClick={() => {
+          select(d.id);
+          show("Détail du plat");
+        }}
+      >
+        <Picture src={d.image} category={d.category} />
+        <strong>{d.name}</strong>
+        <small>
+          {page ? categories[d.category] : nameOf(d.restaurant)}
+          {!isOpen(d.restaurant) ? " · Fermé" : !d.available && " · Épuisé"}
+        </small>
+        <b>{money(d.price)}</b>
+      </button>
+      <button
+        className="heart"
+        aria-label={"Favori " + d.name}
+        aria-pressed={favorites.includes(d.id)}
+        onClick={() =>
+          fav(
+            favorites.includes(d.id)
+              ? favorites.filter((n) => n !== d.id)
+              : [...favorites, d.id],
+          )
+        }
+      >
+        <Heart />
+      </button>
+      <button
+        className="plus"
+        aria-label={"Ajouter " + d.name}
+        disabled={!d.available || !isOpen(d.restaurant)}
+        onClick={() => change(d.id, 1)}
+      >
+        <Plus />
+      </button>
+    </article>
+  );
   const home = () => {
     if (page) location.href = "/";
     else {
@@ -427,64 +477,47 @@ export default function Home({
               les commandes rouvriront bientôt.
             </p>
           )}
-          <h2 id="plats">
-            {query
-              ? "Résultats"
-              : category
-                ? categories[category]
-                : page
-                  ? "La carte"
-                  : "Nos plats"}
-          </h2>
-          <div className="grid">
-            {(short ? matches.slice(0, 9) : matches).map((d) => (
-              <article key={d.id}>
+          {groups ? (
+            <div id="plats">
+              {groups.map((c) => {
+                const items = listed.filter((d) => d.category === c);
+                return (
+                  <div key={c}>
+                    <div className="head">
+                      <h2>{categories[c]}</h2>
+                      {!page && items.length > 3 && (
+                        <button
+                          className="ghost"
+                          aria-label={"Tout voir : " + categories[c]}
+                          onClick={() => {
+                            browse("", c);
+                            scroll();
+                          }}
+                        >
+                          Tout voir ({items.length})
+                        </button>
+                      )}
+                    </div>
+                    <div className={page ? "grid" : "grid strip"}>
+                      {(page ? items : items.slice(0, 3)).map(card)}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <>
+              <h2 id="plats">{query ? "Résultats" : categories[category]}</h2>
+              <div className="grid">{matches.slice(0, count).map(card)}</div>
+              {matches.length > count && (
                 <button
-                  className="dish"
-                  onClick={() => {
-                    select(d.id);
-                    show("Détail du plat");
-                  }}
+                  className="ghost more"
+                  onClick={() => expand(count + PER_VIEW)}
                 >
-                  <Picture src={d.image} category={d.category} />
-                  <strong>{d.name}</strong>
-                  <small>
-                    {page ? categories[d.category] : nameOf(d.restaurant)}
-                    {!isOpen(d.restaurant)
-                      ? " · Fermé"
-                      : !d.available && " · Épuisé"}
-                  </small>
-                  <b>{money(d.price)}</b>
+                  Voir plus de plats
                 </button>
-                <button
-                  className="heart"
-                  aria-label={"Favori " + d.name}
-                  aria-pressed={favorites.includes(d.id)}
-                  onClick={() =>
-                    fav(
-                      favorites.includes(d.id)
-                        ? favorites.filter((n) => n !== d.id)
-                        : [...favorites, d.id],
-                    )
-                  }
-                >
-                  <Heart />
-                </button>
-                <button
-                  className="plus"
-                  aria-label={"Ajouter " + d.name}
-                  disabled={!d.available || !isOpen(d.restaurant)}
-                  onClick={() => change(d.id, 1)}
-                >
-                  <Plus />
-                </button>
-              </article>
-            ))}
-          </div>
-          {short && (
-            <button className="ghost more" onClick={() => expand(true)}>
-              Voir les {matches.length} plats
-            </button>
+              )}
+            </>
           )}
           {!matches.length && (
             <p>

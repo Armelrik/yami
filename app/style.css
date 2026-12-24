@@ -951,3 +951,137 @@ dialog form .cta,
 .pages button:disabled {
   opacity: 0.4;
 }
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.8rem;
+}
+.head .ghost {
+  flex: none;
+}
+.head > select {
+  margin: 0;
+  flex: 1;
+  min-width: 0;
+}
+/* Administration : rubriques à gauche, ou en bas de l'écran sur mobile. */
+main.pro:has(.office) {
+  max-width: 66rem;
+}
+.office {
+  display: grid;
+  grid-template-columns: 13rem minmax(0, 1fr);
+  gap: 2rem;
+  align-items: start;
+}
+.office nav {
+  display: grid;
+  gap: 0.3rem;
+  position: sticky;
+  top: 1rem;
+}
+.office nav a {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.75rem 1rem;
+  border-radius: 0.8rem;
+}
+.office nav a:hover:not(.active) {
+  background: #f6ead6;
+}
+.office nav .active {
+  color: white;
+}
+.tabs a {
+  border: 1px solid var(--line);
+  border-radius: 3rem;
+  padding: 0.5rem 1.1rem;
+}
+.card {
+  background: #fffaf2;
+  border: 1px solid #e8ddca;
+  border-radius: 1rem;
+  padding: 0.9rem 1.1rem;
+  margin-top: 0.8rem;
+}
+.card .blank,
+.card.row img {
+  width: 4rem;
+  height: 4rem;
+  border-radius: 0.8rem;
+}
+.state {
+  color: #5d615c;
+  text-align: right;
+}
+.state.on {
+  color: #1c6b1f;
+}
+@media (max-width: 900px) {
+  .strip {
+    display: flex;
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    margin: 0 -1rem;
+    padding: 0 1rem 0.4rem;
+    scroll-padding: 1rem;
+    scrollbar-width: none;
+  }
+  .strip article {
+    flex: 0 0 72%;
+    scroll-snap-align: start;
+  }
+  .grid.shops {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .shops a {
+    font-size: 1.1rem;
+  }
+  .shops small {
+    display: block;
+    padding: 0 0.4rem;
+  }
+  .office {
+    display: block;
+  }
+  .office nav {
+    position: fixed;
+    top: auto;
+    left: 0;
+    z-index: 5;
+    display: flex;
+    gap: 0;
+  }
+  .office nav a {
+    flex-direction: column;
+    gap: 0.2rem;
+    padding: 0;
+    font-size: 0.8rem;
+    background: none;
+  }
+  .office nav .active {
+    color: var(--red);
+  }
+  main.pro:has(.office) {
+    padding-top: 1.2rem;
+  }
+  main.pro:has(.office) + .site {
+    padding-bottom: 6.5rem;
+  }
+  .office article .row {
+    flex-wrap: wrap;
+  }
+}
+.tabs + .head,
+.office .tabs + form,
+.office .tabs + .hours {
+  margin-top: 1.2rem;
+}
+.office h3 {
+  margin: 1.6rem 0 0;
+}
+#plats .head h2 {
+  margin: 1.24rem 0 0.92rem;
+}

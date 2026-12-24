@@ -18,6 +18,13 @@ const PASSWORD = "motdepasse-test";
       });
       p.on("dialog", (d) => d.accept());
       p.tap = (name) => p.getByRole("button", { name }).first().click();
+      p.go = async (section, tab) => {
+        await p
+          .getByRole("navigation", { name: "Administration" })
+          .getByRole("link", { name: section })
+          .click();
+        if (tab) await p.getByRole("link", { name: tab, exact: true }).click();
+      };
       p.shot = (name, fullPage = true) =>
         process.env.SHOTS &&
         p.screenshot({
@@ -41,7 +48,7 @@ const PASSWORD = "motdepasse-test";
     await admin.getByLabel("Numéro de téléphone").fill("70000000");
     await admin.getByLabel("Mot de passe", { exact: true }).fill(PASSWORD);
     await admin.tap("Créer l’administrateur");
-    await admin.tap("Équipe");
+    await admin.go("Réglages", "Équipe");
     const access = async (phone, role, restaurant) => {
       await admin.getByLabel("Téléphone").fill(phone);
       await admin.getByLabel("Rôle").selectOption({ label: role });
@@ -56,7 +63,7 @@ const PASSWORD = "motdepasse-test";
     const cook = await access("70000001", "Restaurant", "Le Maquis"),
       rider = await access("70000002", "Livreur");
     await admin.shot("equipe");
-    await admin.tap("Commissions");
+    await admin.go("Finances", "Commissions");
     await admin.getByLabel("Taux général").fill("10");
     await admin.tap("Enregistrer le taux général");
     await admin.getByText("Taux général : 10 %.").waitFor();
@@ -73,21 +80,25 @@ const PASSWORD = "motdepasse-test";
     await admin.tap("Enregistrer ce taux");
     await admin.getByText("Le Maquis : 12,5 %.").waitFor();
     await admin.shot("commissions");
-    await admin.tap("Promos");
+    await admin.go("Promos");
     await admin.getByLabel("Code", { exact: true }).fill("test20");
     await admin.getByLabel("Valeur").fill("20");
     await admin.getByLabel("Minimum").fill("1000");
     await admin.tap("Créer le code");
     await admin.getByText("0 utilisation").waitFor();
     await admin.shot("promos");
-    await admin.tap("Réglages");
+    await admin.go("Réglages", "Contact");
     await admin.getByLabel("Téléphone de contact").fill("70 11 22 33");
+    await admin.tap("Enregistrer");
+    await admin.getByText("Réglages enregistrés.").waitFor();
+    await admin.go("Réglages", "Livraison");
     await admin.getByLabel("Frais de livraison (F CFA)").fill("700");
     await admin.tap("Enregistrer");
     await admin.getByText("Réglages enregistrés.").waitFor();
-    await admin.tap("Carte");
-    await admin.getByText(/^Le Maquis · Fermé/).click();
-    await admin.getByText("Ajouter un plat").filter({ visible: true }).click();
+    await admin.shot("livraison");
+    await admin.go("Restaurants");
+    await admin.getByRole("link", { name: /^Le Maquis/ }).click();
+    await admin.tap("Ajouter un plat");
     const form = admin
       .locator("form")
       .filter({ has: admin.getByLabel("Nom du plat") })
@@ -104,6 +115,18 @@ const PASSWORD = "motdepasse-test";
     if (!(await added.locator("img").getAttribute("src")).startsWith("/api/"))
       throw Error("Photo non enregistrée");
     await admin.shot("carte");
+    await admin.getByRole("link", { name: "Fiche" }).click();
+    await admin.getByLabel("Quartier du restaurant").fill("Koulouba");
+    await admin.tap("Enregistrer");
+    await admin.getByText("Fiche enregistrée.").waitFor();
+    await admin.shot("fiche");
+    // L'adresse garde la position après un rechargement.
+    await admin.reload({ waitUntil: "networkidle" });
+    if (
+      (await admin.getByLabel("Quartier du restaurant").inputValue()) !==
+      "Koulouba"
+    )
+      throw Error("Fiche non conservée");
     const kitchen = await login("70000001", cook);
     await kitchen.getByText("Fermé · Ouvrir aux commandes").click();
     await kitchen.getByText("Ouvert · Fermer").waitFor();
@@ -137,12 +160,24 @@ const PASSWORD = "motdepasse-test";
     await kitchen.getByText("Horaires supprimés.").waitFor();
     for (const width of [1536, 390]) {
       const client = await open("/", width);
-      if (await client.getByRole("button", { name: "Ajouter Riz" }).isEnabled())
-        throw Error("Commande possible dans un restaurant fermé");
+      // Accueil : trois catégories de trois plats au plus.
+      if ((await client.locator("#plats article").count()) > 9)
+        throw Error("Trop de plats à l’accueil");
+      if ((await client.locator("#plats h2").count()) !== 3)
+        throw Error("Trois catégories attendues à l’accueil");
       await client.shot("accueil" + width);
-      await client.tap(/^Voir les \d+ plats/);
+      await client.tap(/^Riz$/);
+      await client.getByRole("heading", { name: "Riz" }).waitFor();
+      if (
+        await client
+          .getByRole("button", { name: "Ajouter Riz" })
+          .first()
+          .isEnabled()
+      )
+        throw Error("Commande possible dans un restaurant fermé");
+      await client.shot("categorie" + width);
       await client.getByRole("link", { name: /Le Maquis/ }).click();
-      await client.getByRole("heading", { name: "La carte" }).waitFor();
+      await client.getByRole("heading", { name: "Grillades" }).waitFor();
       if (await client.getByText("Riz gras au poulet").count())
         throw Error("Plat d’un autre restaurant sur la page");
       await client.shot("restaurant" + width);
@@ -202,7 +237,14 @@ const PASSWORD = "motdepasse-test";
         .waitFor();
       console.log(width, "ok");
     }
-    await admin.tap("Comptes");
+    await admin.go("Commandes", "Historique");
+    await admin.getByLabel("Rechercher une commande").fill("maquis");
+    await admin
+      .getByText(/^Livrée · #/)
+      .first()
+      .waitFor();
+    await admin.shot("historique");
+    await admin.go("Finances");
     await admin.getByText("Commandes livrées").waitFor();
     // 2 000 F avec le code, puis 2 300 F sans : un seul livreur les détient.
     await admin
@@ -218,7 +260,7 @@ const PASSWORD = "motdepasse-test";
     // Commission propre au Maquis : 12,5 % de 1 500 F, arrondi à 188 F, deux fois.
     await admin.getByText("1 676 F CFA", { exact: true }).waitFor();
     await admin.shot("comptes");
-    await admin.tap("Soldes");
+    await admin.go("Finances", "Soldes");
     const holder = admin
       .getByRole("article")
       .filter({ hasText: "Encaissé 4 300 F CFA" });
@@ -239,7 +281,7 @@ const PASSWORD = "motdepasse-test";
     await rated.getByText("Très bon repas.").waitFor();
     await rated.shot("note");
     await admin.reload({ waitUntil: "networkidle" });
-    await admin.tap("Avis");
+    await admin.go("Restaurants", "Avis");
     await admin.tap("Masquer le commentaire");
     await admin.getByText("Masqué · Réafficher").waitFor();
     await admin.shot("avis");
@@ -256,15 +298,16 @@ const PASSWORD = "motdepasse-test";
         });
     });
     await admin.reload({ waitUntil: "networkidle" });
-    await admin.tap("Carte");
-    const listed = admin.locator("summary").filter({ hasText: " · " });
+    await admin.go("Restaurants");
+    await admin.getByLabel("Rechercher un restaurant").waitFor();
+    const listed = admin.locator("a.card");
     const expect = async (n, what) => {
       if ((await listed.count()) !== n) throw Error("Carte : " + what);
     };
     await expect(10, "dix restaurants attendus");
     if (await admin.getByText(/^Page /).count())
       throw Error("Pagination inutile à dix restaurants");
-    await admin.getByText("Ajouter un restaurant").click();
+    await admin.tap("Ajouter un restaurant");
     await admin.getByLabel("Nom du restaurant").fill("Essai C");
     await admin
       .locator("form")
@@ -277,10 +320,44 @@ const PASSWORD = "motdepasse-test";
     await expect(10, "dix restaurants en page 1");
     await admin.shot("pages");
     await admin.setViewportSize({ width: 390, height: 900 });
+    const fits = async (where) => {
+      if (
+        await admin.evaluate(
+          () => document.documentElement.scrollWidth > innerWidth,
+        )
+      )
+        throw Error("Débordement sur mobile : " + where);
+    };
+    await fits("restaurants");
     await admin.shot("pages390");
+    await admin.goto(BASE + "/admin#restaurants/liste/1", {
+      waitUntil: "networkidle",
+    });
+    await fits("plats");
+    await admin.shot("carte390");
+    for (const place of [
+      "commandes/encours",
+      "commandes/historique",
+      "restaurants/avis",
+      "restaurants/liste/1/horaires",
+      "restaurants/liste/1/fiche",
+      "finances/comptes",
+      "finances/soldes",
+      "finances/commissions",
+      "promos/codes",
+      "reglages/equipe",
+      "reglages/compte",
+    ]) {
+      await admin.goto(BASE + "/admin#" + place);
+      await admin.waitForTimeout(150);
+      await fits(place);
+      await admin.shot("m-" + place.replaceAll("/", "-"));
+    }
+    await admin.goto(BASE + "/admin#restaurants");
+    await admin.getByText("Page 1 sur 2").waitFor();
     await admin.tap("Suivant");
     await admin.getByLabel("Rechercher un restaurant").fill("gounghin");
-    await admin.getByText(/^Le Coin Braisé · /).waitFor();
+    await admin.getByRole("link", { name: /Le Coin Braisé/ }).waitFor();
     await expect(1, "recherche par quartier");
     const infos = await open("/infos", 1280);
     await infos.getByRole("link", { name: "+22670112233" }).waitFor();

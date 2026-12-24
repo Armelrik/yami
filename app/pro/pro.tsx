@@ -17,6 +17,7 @@ import AccountBox, {
 } from "../account";
 import { api, usePolling } from "../client";
 import Hours from "../hours";
+import { usePages } from "../admin/pager";
 import Shell from "../shell";
 export default function Pro() {
   const [me, setMe] = useAccount();
@@ -126,7 +127,7 @@ function beep() {
     tone.onended = () => audio.close();
   } catch {}
 }
-function Board({ me }: { me: Me }) {
+export function Board({ me }: { me: Me }) {
   const [orders, list] = useState<TrackedOrder[]>(),
     [error, warn] = useState(""),
     [busy, wait] = useState(false);
@@ -141,6 +142,7 @@ function Board({ me }: { me: Me }) {
       return isActive(status) && nextMoves(status, me.role).length;
     })
     .sort((a, b) => a.time - b.time);
+  const { shown, pager } = usePages(todo, "Pages de commandes");
   // Signale les commandes arrivées depuis le dernier passage.
   const known = useRef<Set<string>>(undefined);
   useEffect(() => {
@@ -149,7 +151,9 @@ function Board({ me }: { me: Me }) {
     if (known.current && ids.some((id) => !known.current!.has(id))) beep();
     known.current = new Set([...(known.current ?? []), ...ids]);
     document.title =
-      (ids.length ? `(${ids.length}) ` : "") + "Espace pro • Yami";
+      (ids.length ? `(${ids.length}) ` : "") +
+      (me.role === "admin" ? "Administration" : "Espace pro") +
+      " • Yami";
   }, [orders]);
   async function move(id: string, status: Status) {
     if (status === "annulee" && !confirm("Annuler cette commande ?")) return;
@@ -168,14 +172,14 @@ function Board({ me }: { me: Me }) {
     <>
       <h2>Commandes à traiter</h2>
       <p>
-        Gardez cette page ouverte : elle s’actualise toutes les 5 secondes et
-        sonne à chaque nouvelle commande.
+        Gardez cet écran affiché : il s’actualise toutes les 5 secondes et sonne
+        à chaque nouvelle commande.
       </p>
       {error && <p role="alert">{error}</p>}
       {offline && (
         <p role="alert">Commandes indisponibles. Nouvel essai en cours.</p>
       )}
-      {todo.map((o) => (
+      {shown.map((o) => (
         <article key={o.id}>
           <strong>
             {labels[current(o.events)]} · #{o.id.slice(0, 6)}
@@ -218,6 +222,7 @@ function Board({ me }: { me: Me }) {
           </div>
         </article>
       ))}
+      {pager}
       {!todo.length && (
         <p>
           {orders ? "Aucune commande à traiter." : !offline && "Chargement…"}
