@@ -1,0 +1,106 @@
+import type { Order } from "./core";
+import { query } from "./db";
+// Argent en circulation : un livreur remet ses espèces à Yami, Yami verse leur
+// dû aux restaurants. Le solde porte sur toutes les commandes livrées.
+export type Kind = "courier" | "restaurant";
+export type Balance = {
+  kind: Kind;
+  id: string;
+  name: string;
+  due: number;
+  settled: number;
+};
+export type Settlement = {
+  id: string;
+  kind: Kind;
+  name: string;
+  amount: number;
+  note: string;
+  at: number;
+  cancelled: boolean;
+};
+// Les commandes antérieures à ces colonnes sont complétées une seule fois.
+async function backfill() {
+  const rows = await query("SELECT id,payload FROM orders WHERE total IS NULL");
+  for (const row of rows) {
+    const o: Order = JSON.parse(String(row.payload));
+    await query("UPDATE orders SET total=$1,dishes=$2 WHERE id=$3", [
+      o.total,
+      o.subtotal,
+      String(row.id),
+    ]);
+  }
+}
+export async function balances(): Promise<Balance[]> {
+  await backfill();
+  const delivered = (join: string) =>
+    `FROM order_events e JOIN orders o ON o.id=e.order_id ${join} WHERE e.status='livree'`;
+  const [couriers, restaurants, settled] = await Promise.all([
+    query(
+      `SELECT d.courier AS id,a.phone AS name,sum(o.total) AS due ${delivered("JOIN deliveries d ON d.order_id=o.id JOIN accounts a ON a.id=d.courier")} GROUP BY d.courier,a.phone`,
+    ),
+    query(
+      `SELECT o.restaurant AS id,r.name,sum(o.dishes-coalesce(o.commission,0)) AS due ${delivered("JOIN restaurants r ON r.id=o.restaurant")} GROUP BY o.restaurant,r.name`,
+    ),
+    query(
+      "SELECT kind,target,sum(amount) AS amount FROM settlements WHERE cancelled=0 GROUP BY kind,target",
+    ),
+  ]);
+  const build = (kind: Kind, rows: typeof couriers) =>
+    rows.map((r) => ({
+      kind,
+      id: String(r.id),
+      name: String(r.name),
+      due: Number(r.due),
+      settled: Number(
+        settled.find((s) => s.kind === kind && s.target === r.id)?.amount ?? 0,
+      ),
+    }));
+  return [
+    ...build("courier", couriers),
+    ...build("restaurant", restaurants),
+  ].sort((a, b) => b.due - b.settled - (a.due - a.settled));
+}
+export async function listSettlements(): Promise<Settlement[]> {
+  const rows = await query(
+    `SELECT s.*,coalesce(a.phone,r.name,'') AS name FROM settlements s
+     LEFT JOIN accounts a ON s.kind='courier' AND a.id=s.target
+     LEFT JOIN restaurants r ON s.kind='restaurant' AND r.id=s.target
+     ORDER BY s.created DESC LIMIT 100`,
+  );
+  return rows.map((r) => ({
+    id: String(r.id),
+    kind: r.kind as Kind,
+    name: String(r.name),
+    amount: Number(r.amount),
+    note: String(r.note),
+    at: Number(r.created),
+    cancelled: Number(r.cancelled) === 1,
+  }));
+}
+// L'identifiant vient du navigateur : un double envoi ne compte qu'une fois.
+export async function settle(s: {
+  id: string;
+  kind: Kind;
+  target: string;
+  amount: number;
+  note: string;
+  author: string;
+}) {
+  const known = await query("SELECT 1 AS x FROM settlements WHERE id=$1", [
+    s.id,
+  ]);
+  if (known.length) return true;
+  const balance = (await balances()).find(
+    (b) => b.kind === s.kind && b.id === s.target,
+  );
+  if (!balance || s.amount > balance.due - balance.settled) return false;
+  await query(
+    "INSERT INTO settlements(id,kind,target,amount,note,author,created) VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT DO NOTHING",
+    [s.id, s.kind, s.target, s.amount, s.note, s.author, Date.now()],
+  );
+  return true;
+}
+// Une erreur s'annule sans s'effacer : la ligne reste visible.
+export const cancelSettlement = (id: string) =>
+  query("UPDATE settlements SET cancelled=1 WHERE id=$1", [id]);

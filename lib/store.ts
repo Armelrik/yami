@@ -25,7 +25,7 @@ const toOrder = (r: Row, steps: Row[]): TrackedOrder => ({
 export async function save(owner: string, o: Order) {
   const { id, customer, phone, address, time, ...payload } = o;
   await query(
-    "INSERT INTO orders(id,owner,restaurant,customer,phone,address,payload,created,commission) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)",
+    "INSERT INTO orders(id,owner,restaurant,customer,phone,address,payload,created,commission,total,dishes) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)",
     [
       id,
       owner,
@@ -36,6 +36,8 @@ export async function save(owner: string, o: Order) {
       JSON.stringify(payload),
       time,
       await commission(o.lines[0].restaurant, o.subtotal),
+      o.total,
+      o.subtotal,
     ],
   );
 }

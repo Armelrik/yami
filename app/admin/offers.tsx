@@ -2,13 +2,15 @@
 import { useState } from "react";
 import { money, promoLabel, type Promo, type Review } from "../../lib/core";
 import { Stars } from "../reviews";
+import { usePages } from "./pager";
 type Send = (body: object) => Promise<any>;
 export function Promos({ promos, run }: { promos: Promo[]; run: Send }) {
   const [kind, pick] = useState<Promo["kind"]>("percent");
+  const { shown, pager } = usePages(promos, "Pages de codes");
   return (
     <>
       <h2>Codes promo</h2>
-      {promos.map((p) => (
+      {shown.map((p) => (
         <article key={p.code}>
           <div className="row">
             <div>
@@ -38,6 +40,7 @@ export function Promos({ promos, run }: { promos: Promo[]; run: Send }) {
           </div>
         </article>
       ))}
+      {pager}
       {!promos.length && <p>Aucun code pour le moment.</p>}
       <h3 style={{ marginTop: "1.5rem" }}>Créer un code</h3>
       <form
@@ -121,13 +124,14 @@ export function Reviews({
   reviews: AdminReview[];
   run: Send;
 }) {
+  const { shown, pager } = usePages(reviews, "Pages d’avis");
   return (
     <>
       <h2>Avis des clients</h2>
       <p>
         Masquer retire le commentaire du site. La note reste dans la moyenne.
       </p>
-      {reviews.map((r) => (
+      {shown.map((r) => (
         <article key={r.id}>
           <Stars value={r.rating} />
           <small>
@@ -151,6 +155,7 @@ export function Reviews({
           )}
         </article>
       ))}
+      {pager}
       {!reviews.length && <p>Aucun avis pour le moment.</p>}
     </>
   );

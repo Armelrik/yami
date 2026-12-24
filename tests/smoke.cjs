@@ -218,6 +218,22 @@ const PASSWORD = "motdepasse-test";
     // Commission propre au Maquis : 12,5 % de 1 500 F, arrondi à 188 F, deux fois.
     await admin.getByText("1 676 F CFA", { exact: true }).waitFor();
     await admin.shot("comptes");
+    await admin.tap("Soldes");
+    const holder = admin
+      .getByRole("article")
+      .filter({ hasText: "Encaissé 4 300 F CFA" });
+    await holder.getByText("Enregistrer une remise").click();
+    await holder.getByLabel("Montant").fill("4000");
+    await holder.getByRole("button", { name: "Enregistrer" }).click();
+    await admin.getByText("remis 4 000 F CFA").waitFor();
+    if (await holder.getByLabel("Montant").isVisible())
+      throw Error("Formulaire de remise resté ouvert");
+    await admin.getByText("300 F CFA", { exact: true }).first().waitFor();
+    await admin.shot("soldes");
+    await admin.tap("Annuler");
+    await admin.getByText("remis 0 F CFA").waitFor();
+    await admin.tap("Restaurants");
+    await admin.getByText("Dû 2 624 F CFA").waitFor();
     const rated = await open("/restaurant/1");
     await rated.getByText("★ 4,5 (2 avis)").waitFor();
     await rated.getByText("Très bon repas.").waitFor();

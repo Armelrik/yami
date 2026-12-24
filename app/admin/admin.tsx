@@ -25,6 +25,8 @@ import Picture from "../picture";
 import Shell from "../shell";
 import type { Rates } from "../../lib/commissions";
 import Accounting from "./accounting";
+import Balances from "./balances";
+import { usePages } from "./pager";
 import Commissions from "./commissions";
 import { Promos, Reviews, type AdminReview } from "./offers";
 type Data = Catalog & {
@@ -37,6 +39,7 @@ type Send = (body: object) => Promise<any>;
 const tabs = [
   "Commandes",
   "Comptes",
+  "Soldes",
   "Commissions",
   "Carte",
   "Promos",
@@ -119,20 +122,21 @@ function Panel() {
       {failed && <p role="alert">Données indisponibles. Rechargez la page.</p>}
       {tab === 0 && <Orders />}
       {tab === 1 && <Accounting />}
+      {tab === 2 && <Balances />}
       {data && (
         <fieldset disabled={busy}>
-          {tab === 2 && (
+          {tab === 3 && (
             <Commissions
               rates={data.rates}
               restaurants={data.restaurants}
               run={run}
             />
           )}
-          {tab === 3 && <Menu data={data} run={run} />}
-          {tab === 4 && <Promos promos={data.promos} run={run} />}
-          {tab === 5 && <Reviews reviews={data.reviews} run={run} />}
-          {tab === 6 && <Staff data={data} run={run} />}
-          {tab === 7 && <Options data={data} run={run} />}
+          {tab === 4 && <Menu data={data} run={run} />}
+          {tab === 5 && <Promos promos={data.promos} run={run} />}
+          {tab === 6 && <Reviews reviews={data.reviews} run={run} />}
+          {tab === 7 && <Staff data={data} run={run} />}
+          {tab === 8 && <Options data={data} run={run} />}
         </fieldset>
       )}
     </>
@@ -145,11 +149,12 @@ function Orders() {
     list,
     "/api/orders?vue=pro",
   );
+  const { shown, pager } = usePages(orders ?? [], "Pages de commandes");
   return (
     <>
       <h2>Commandes</h2>
       {offline && <p role="alert">Commandes indisponibles.</p>}
-      {orders?.map((o) => (
+      {shown.map((o) => (
         <details key={o.id}>
           <summary>
             {labels[current(o.events)]} · #{o.id.slice(0, 6)} · {money(o.total)}
@@ -173,7 +178,8 @@ function Orders() {
         </details>
       ))}
       {orders && !orders.length && <p>Aucune commande pour le moment.</p>}
-      <p>Les 100 dernières commandes sont affichées.</p>
+      {pager}
+      <p>Seules les 100 dernières commandes sont listées.</p>
     </>
   );
 }
@@ -340,16 +346,13 @@ function DishForm({
     </form>
   );
 }
-const PER_PAGE = 10;
 function Menu({ data, run }: { data: Data; run: Send }) {
   const [editing, edit] = useState(""),
-    [query, search] = useState(""),
-    [wanted, turn] = useState(1);
+    [query, search] = useState("");
   const matches = data.restaurants.filter((r) =>
     normalize(r.name + " " + r.zone).includes(normalize(query.trim())),
   );
-  const pages = Math.max(1, Math.ceil(matches.length / PER_PAGE)),
-    page = Math.min(wanted, pages);
+  const { shown, pager, turn } = usePages(matches, "Pages de restaurants");
   const close = () => edit("");
   const remove = (kind: string, id: string, name: string) => {
     if (confirm(`Retirer « ${name} » du site ?`))
@@ -370,7 +373,7 @@ function Menu({ data, run }: { data: Data; run: Send }) {
         }}
       />
       {!matches.length && <p role="status">Aucun restaurant trouvé.</p>}
-      {matches.slice((page - 1) * PER_PAGE, page * PER_PAGE).map((r) => (
+      {shown.map((r) => (
         <details key={r.id}>
           <summary>
             {r.name} · {shopStatus(r)}
@@ -458,31 +461,7 @@ function Menu({ data, run }: { data: Data; run: Send }) {
           </details>
         </details>
       ))}
-      {pages > 1 && (
-        <div
-          className="pages"
-          role="navigation"
-          aria-label="Pages de restaurants"
-        >
-          <button
-            className="ghost"
-            disabled={page === 1}
-            onClick={() => turn(page - 1)}
-          >
-            Précédent
-          </button>
-          <span>
-            Page {page} sur {pages}
-          </span>
-          <button
-            className="ghost"
-            disabled={page === pages}
-            onClick={() => turn(page + 1)}
-          >
-            Suivant
-          </button>
-        </div>
-      )}
+      {pager}
       <details>
         <summary>Ajouter un restaurant</summary>
         <RestaurantForm
@@ -501,6 +480,7 @@ function Menu({ data, run }: { data: Data; run: Send }) {
 function Staff({ data, run }: { data: Data; run: Send }) {
   const [role, pick] = useState("kitchen"),
     [access, give] = useState<{ phone: string; password: string }>();
+  const { shown, pager } = usePages(data.staff, "Pages de l’équipe");
   return (
     <>
       <h2>Équipe</h2>
@@ -512,7 +492,7 @@ function Staff({ data, run }: { data: Data; run: Send }) {
           Notez-le maintenant, il ne sera plus affiché. Connexion sur /pro.
         </p>
       )}
-      {data.staff.map((s) => (
+      {shown.map((s) => (
         <article key={s.id}>
           <div className="row">
             <div>
@@ -535,6 +515,7 @@ function Staff({ data, run }: { data: Data; run: Send }) {
           </div>
         </article>
       ))}
+      {pager}
       <h3 style={{ marginTop: "1.5rem" }}>Créer ou renouveler un accès</h3>
       <form
         onSubmit={async (e) => {

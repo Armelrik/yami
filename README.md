@@ -32,6 +32,8 @@ Comptes (lib/reports.ts) : l’administrateur voit par période les espèces enc
 
 Commissions (lib/commissions.ts) : un taux général et, au besoin, un taux par restaurant, réglés dans /admin. Le montant est figé dans orders.commission à la commande ; les commandes antérieures à cette colonne comptent pour zéro. Les taux ne sont envoyés qu’à l’administrateur.
 
+Soldes (lib/settlements.ts) : l’administrateur enregistre les remises d’espèces des livreurs et les versements aux restaurants. Le solde couvre toutes les commandes livrées ; un montant supérieur au solde est refusé et une erreur s’annule sans s’effacer.
+
 ## Données
 
 Sans DATABASE_URL, le serveur utilise SQLite dans .data. Les photos sont réduites par le navigateur et stockées en base. Les coordonnées sont effacées 90 jours après la commande et les devis abandonnés après un jour ; ce nettoyage s’exécute à chaque commande confirmée.
