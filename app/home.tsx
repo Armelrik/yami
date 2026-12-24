@@ -21,6 +21,7 @@ import {
   categories,
   quote,
   money,
+  normalize,
   ratingLabel,
   shopStatus,
   parsePhone,
@@ -37,11 +38,6 @@ import AccountBox, { useAccount } from "./account";
 import Picture from "./picture";
 import { ReviewForm, ReviewList, Stars } from "./reviews";
 import Timeline from "./timeline";
-const normalize = (s: string) =>
-  s
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "");
 export default function Home({
   catalog,
   focus,

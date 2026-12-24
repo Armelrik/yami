@@ -91,6 +91,12 @@ export function shopStatus({ open, enabled, hours }: Restaurant) {
   if (open) return to ? "Ouvert jusqu’à " + to : "Ouvert";
   return enabled && from ? "Ouvre à " + from : "Fermé";
 }
+// Recherche sans tenir compte des accents ni des majuscules.
+export const normalize = (s: string) =>
+  s
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
 export const money = (n: number) => n.toLocaleString("fr-FR") + " F CFA";
 // Numéro burkinabè, indicatif facultatif : renvoie +226XXXXXXXX ou null.
 export function parsePhone(input: unknown) {

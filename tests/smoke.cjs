@@ -58,9 +58,20 @@ const PASSWORD = "motdepasse-test";
     await admin.shot("equipe");
     await admin.tap("Commissions");
     await admin.getByLabel("Taux général").fill("10");
-    await admin.getByLabel("Taux de Le Maquis").fill("12.5");
-    await admin.tap("Enregistrer les taux");
-    await admin.getByText("Taux enregistrés.").waitFor();
+    await admin.tap("Enregistrer le taux général");
+    await admin.getByText("Taux général : 10 %.").waitFor();
+    const pick = admin.getByLabel("Restaurant", { exact: true }),
+      find = admin.getByLabel("Rechercher un restaurant");
+    await find.fill("introuvable");
+    await admin.getByText("Aucun restaurant trouvé.").waitFor();
+    await find.fill("fraiche");
+    if ((await pick.locator("option").allTextContents()).length !== 1)
+      throw Error("Recherche de restaurant non filtrée");
+    await find.fill("");
+    await pick.selectOption({ label: "Le Maquis · taux général" });
+    await admin.getByLabel("Taux du restaurant").fill("12.5");
+    await admin.tap("Enregistrer ce taux");
+    await admin.getByText("Le Maquis : 12,5 %.").waitFor();
     await admin.shot("commissions");
     await admin.tap("Promos");
     await admin.getByLabel("Code", { exact: true }).fill("test20");
