@@ -1,4 +1,5 @@
 "use client";
+import { useState } from "react";
 import { Circle, CircleCheck } from "lucide-react";
 import { isSample, launchSteps } from "../../lib/launch";
 import type { Data } from "./admin";
@@ -9,7 +10,24 @@ export default function Launch({ data, run }: { data: Data; run: Send }) {
     samples = data.restaurants.filter(isSample),
     on = samples.some((r) => r.enabled),
     done = steps.filter((s) => s.done).length;
-  if (done === steps.length) return null;
+  const [message, say] = useState("");
+  async function erase() {
+    if (
+      !confirm(
+        "Effacer toutes les commandes passées chez les restaurants d’exemple, avec leurs avis ? Les vraies commandes restent. C’est définitif.",
+      )
+    )
+      return;
+    const r = await run({ action: "erase-trials" });
+    if (r)
+      say(
+        `Commandes d’essai effacées : ${r.erased}.` +
+          (r.check
+            ? " Vérifiez Finances → Soldes : une remise ou un versement dépasse les vraies commandes."
+            : ""),
+      );
+  }
+  if (done === steps.length && !data.trials && !message) return null;
   return (
     <details className="launch" open>
       <summary>
@@ -46,6 +64,17 @@ export default function Launch({ data, run }: { data: Data; run: Send }) {
           </small>
         </>
       )}
+      {data.trials > 0 && (
+        <>
+          <button className="ghost" onClick={erase}>
+            Effacer les commandes d’essai ({data.trials})
+          </button>
+          <small>
+            Elles comptent dans les finances. À faire avant la vraie ouverture.
+          </small>
+        </>
+      )}
+      {message && <p role="status">{message}</p>}
     </details>
   );
 }

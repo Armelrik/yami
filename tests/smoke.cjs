@@ -597,6 +597,20 @@ const PASSWORD = "motdepasse-test";
     await admin.getByLabel("Rechercher un restaurant").fill("gounghin");
     await admin.getByRole("link", { name: /Le Coin Braisé/ }).waitFor();
     await expect(1, "recherche par quartier");
+    // Les essais s'effacent d'un bloc, y compris leurs comptes et leurs avis.
+    await admin.goto(BASE + "/admin#commandes/encours");
+    await admin.reload({ waitUntil: "networkidle" });
+    const erase = admin.getByRole("button", { name: /Effacer les commandes/ });
+    await erase.scrollIntoViewIfNeeded();
+    await fits("effacer");
+    await admin.shot("effacer");
+    await erase.click();
+    await admin.getByText("Commandes d’essai effacées : 2.").waitFor();
+    if (await erase.count()) throw Error("Essais encore présents");
+    await admin.goto(BASE + "/admin#finances/soldes");
+    await admin.getByText("Soldes").first().waitFor();
+    if (await admin.getByText("Encaissé").count())
+      throw Error("Essais encore dans les soldes");
     const infos = await open("/infos", 1280);
     await infos.getByRole("link", { name: "+22670112233" }).waitFor();
     await infos.shot("infos");

@@ -20,7 +20,7 @@ export type Settlement = {
   cancelled: boolean;
 };
 // Les commandes antérieures à ces colonnes sont complétées une seule fois.
-async function backfill() {
+export async function backfill() {
   const rows = await query("SELECT id,payload FROM orders WHERE total IS NULL");
   for (const row of rows) {
     const o: Order = JSON.parse(String(row.payload));

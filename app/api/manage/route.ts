@@ -30,6 +30,7 @@ import {
   parseHours,
   parsePhone,
 } from "../../../lib/core";
+import { countTrials, eraseTrials } from "../../../lib/trials";
 import { parseOptions } from "../../../lib/options";
 import { currentAccount } from "../../../lib/identity";
 const fail = (status: number, error: string) =>
@@ -47,15 +48,18 @@ export async function GET() {
   const catalog = await getCatalog();
   const headers = { "Cache-Control": "private, no-store" };
   if (can(me, "admin")) {
-    const [staff, promos, reviews, rates, requests] = await Promise.all([
-      listStaff(),
-      listPromos(),
-      allReviews(),
-      getRates(),
-      listRequests(),
-    ]);
+    const [staff, promos, reviews, rates, requests, trials] = await Promise.all(
+      [
+        listStaff(),
+        listPromos(),
+        allReviews(),
+        getRates(),
+        listRequests(),
+        countTrials(),
+      ],
+    );
     return Response.json(
-      { ...catalog, staff, promos, reviews, rates, requests },
+      { ...catalog, staff, promos, reviews, rates, requests, trials },
       { headers },
     );
   }
@@ -220,6 +224,8 @@ export async function POST(req: Request) {
         return fail(400, "Demande invalide.");
       await setDemo(input.value);
       return ok;
+    case "erase-trials":
+      return Response.json(await eraseTrials());
     case "decide": {
       if (typeof input.id !== "string" || typeof input.value !== "boolean")
         return fail(400, "Demande invalide.");
