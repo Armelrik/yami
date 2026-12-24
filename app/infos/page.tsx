@@ -58,8 +58,9 @@ export default async function Infos() {
               votre adresse ou position, le contenu du panier et votre précision
               éventuelle pour le restaurant. Le restaurant voit votre nom, votre
               téléphone et votre quartier. Le livreur qui prend la course voit
-              aussi votre point de repère. L’équipe de Yami a accès à l’ensemble
-              de la commande.
+              aussi votre point de repère. Pendant la livraison, vous voyez son
+              prénom et son numéro pour pouvoir l’appeler. L’équipe de Yami a
+              accès à l’ensemble de la commande.
             </p>
             <p>
               Le nom, le téléphone, l’adresse et la précision sont destinés à

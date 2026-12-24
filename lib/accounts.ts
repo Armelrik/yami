@@ -136,7 +136,8 @@ export async function grant(
   phone: string,
   role: Role,
   restaurant: string | null,
-  password = randomBytes(9).toString("base64url"),
+  password: string = randomBytes(9).toString("base64url"),
+  name: string | null = null,
 ) {
   await query(
     "INSERT INTO accounts(id,phone,created) VALUES($1,$2,$3) ON CONFLICT DO NOTHING",
@@ -144,8 +145,8 @@ export async function grant(
   );
   const { id } = await byPhone(phone);
   await query(
-    "INSERT INTO staff_access(account_id,password,restaurant_id) VALUES($1,$2,$3) ON CONFLICT(account_id) DO UPDATE SET password=excluded.password,restaurant_id=excluded.restaurant_id",
-    [String(id), await seal(password), restaurant],
+    "INSERT INTO staff_access(account_id,password,restaurant_id,name) VALUES($1,$2,$3,$4) ON CONFLICT(account_id) DO UPDATE SET password=excluded.password,restaurant_id=excluded.restaurant_id,name=coalesce(excluded.name,staff_access.name)",
+    [String(id), await seal(password), restaurant, name],
   );
   await query("UPDATE accounts SET role=$1 WHERE id=$2", [role, String(id)]);
   await query("DELETE FROM push_devices WHERE account_id=$1", [String(id)]);
@@ -158,11 +159,14 @@ export async function revoke(id: string) {
   await query("DELETE FROM push_devices WHERE account_id=$1", [id]);
   await query("DELETE FROM sessions WHERE account_id=$1", [id]);
 }
+// Le prénom, montré aux clients pour un livreur, se change sans mot de passe.
+export const rename = (id: string, name: string) =>
+  query("UPDATE staff_access SET name=$1 WHERE account_id=$2", [name, id]);
 export async function listStaff() {
   const rows = await query(
-    `SELECT ${columns} FROM accounts a JOIN staff_access s ON s.account_id=a.id WHERE a.role<>'client' ORDER BY a.role,a.phone`,
+    `SELECT ${columns},s.name FROM accounts a JOIN staff_access s ON s.account_id=a.id WHERE a.role<>'client' ORDER BY a.role,a.phone`,
   );
-  return rows.map(toAccount);
+  return rows.map((r) => ({ ...toAccount(r), name: String(r.name ?? "") }));
 }
 // Le lien d'installation ne vaut que tant qu'aucun administrateur n'existe.
 export async function needsSetup() {

@@ -49,6 +49,13 @@ export default function History() {
             {o.customer} {o.phone && <a href={"tel:" + o.phone}>{o.phone}</a>}
             <br />
             {o.address}
+            {o.rider && (
+              <>
+                <br />
+                Livreur : {o.rider.name}{" "}
+                <a href={"tel:" + o.rider.phone}>{o.rider.phone}</a>
+              </>
+            )}
             {o.promo && (
               <>
                 <br />

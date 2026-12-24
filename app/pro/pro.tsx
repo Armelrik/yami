@@ -247,6 +247,13 @@ export function Board({ me }: { me: Me }) {
                 <br />À encaisser : {money(o.total)}
               </>
             )}
+            {o.rider && (
+              <>
+                <br />
+                Livreur : {o.rider.name}{" "}
+                <a href={"tel:" + o.rider.phone}>{o.rider.phone}</a>
+              </>
+            )}
           </p>
           <div className="actions">
             {nextMoves(current(o.events), me.role).map((m) => (

@@ -1,5 +1,5 @@
-import { zoneOf, type Order, type TrackedOrder } from "./core";
-import type { OrderEvent, Status } from "./flow";
+import { zoneOf, type Order, type Rider, type TrackedOrder } from "./core";
+import { current, type OrderEvent, type Status } from "./flow";
 import type { Account } from "./accounts";
 import { query } from "./db";
 import { commission } from "./commissions";
@@ -96,7 +96,8 @@ export async function adoptOrders(guest: string, account: string) {
 async function select(where: string, params: (string | number)[], end: string) {
   const [rows, steps] = await Promise.all([
     query(
-      `SELECT ${columns},d.courier FROM orders o LEFT JOIN deliveries d ON d.order_id=o.id WHERE o.confirmed IS NOT NULL AND ${where} ${end}`,
+      `SELECT ${columns},d.courier,a.phone AS rider,s.name AS rider_name FROM orders o LEFT JOIN deliveries d ON d.order_id=o.id
+       LEFT JOIN accounts a ON a.id=d.courier AND a.role='courier' LEFT JOIN staff_access s ON s.account_id=a.id WHERE o.confirmed IS NOT NULL AND ${where} ${end}`,
       params,
     ),
     query(
@@ -109,6 +110,12 @@ async function select(where: string, params: (string | number)[], end: string) {
     owner: String(r.owner),
     restaurant: String(r.restaurant),
     courier: (r.courier as string | null) ?? undefined,
+    rider: r.rider
+      ? ({
+          name: String(r.rider_name ?? ""),
+          phone: String(r.rider),
+        } satisfies Rider)
+      : undefined,
   }));
 }
 export async function history(owner: string) {
@@ -119,7 +126,12 @@ export async function history(owner: string) {
       [owner],
     ),
   ]);
-  return found.map(({ order }) => {
+  return found.map(({ order: known, rider }) => {
+    // Le numéro du livreur disparaît dès que la commande est livrée.
+    const order =
+      rider && current(known.events) === "en_route"
+        ? { ...known, rider }
+        : known;
     const review = ratings.find((r) => r.order_id === order.id);
     return review ? { ...order, rating: Number(review.rating) } : order;
   });
@@ -136,7 +148,9 @@ export async function staffQueue(actor: Account): Promise<TrackedOrder[]> {
       [],
       "ORDER BY o.confirmed DESC LIMIT 100",
     );
-    return found.map((f) => f.order);
+    return found.map(({ order, rider }) =>
+      rider ? { ...order, rider } : order,
+    );
   }
   if (actor.role === "kitchen" && actor.restaurant) {
     const found = await select(

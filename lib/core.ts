@@ -204,6 +204,12 @@ export type Order = ReturnType<typeof quote> & {
   // Précision du client pour la cuisine : « sans piment ».
   note?: string;
 };
-export type TrackedOrder = Order & { events: OrderEvent[]; rating?: number };
+export type Rider = { name: string; phone: string };
+// rider : le livreur, montré au client pendant la course et à l'administrateur.
+export type TrackedOrder = Order & {
+  events: OrderEvent[];
+  rating?: number;
+  rider?: Rider;
+};
 // Le quartier seul est montré tant que le livreur n'a pas pris la course.
 export const zoneOf = (address: string) => address.split(" · ")[0];

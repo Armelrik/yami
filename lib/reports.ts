@@ -28,9 +28,10 @@ export type Report = {
 // Commandes livrées entre deux jours inclus, à la date de livraison.
 export async function report(from: number, to: number): Promise<Report> {
   const rows = await query(
-    `SELECT o.payload,o.commission,o.restaurant,r.name,d.courier,a.phone FROM order_events e
+    `SELECT o.payload,o.commission,o.restaurant,r.name,d.courier,coalesce(s.name||' · '||a.phone,a.phone) AS phone FROM order_events e
      JOIN orders o ON o.id=e.order_id JOIN restaurants r ON r.id=o.restaurant
      LEFT JOIN deliveries d ON d.order_id=o.id LEFT JOIN accounts a ON a.id=d.courier
+     LEFT JOIN staff_access s ON s.account_id=a.id
      WHERE e.status='livree' AND e.at>=$1 AND e.at<$2`,
     [from, to + DAY],
   );

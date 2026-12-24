@@ -2,7 +2,7 @@ import * as webpush from "web-push";
 import type { PushSubscription } from "web-push";
 import type { Account } from "./accounts";
 import { hash } from "./accounts";
-import { money, zoneOf, type TrackedOrder } from "./core";
+import { money, zoneOf, type Rider, type TrackedOrder } from "./core";
 import { query } from "./db";
 import type { Status } from "./flow";
 export type Notice = {
@@ -212,7 +212,11 @@ export const unfollow = (owner: string, endpoint: string) =>
     owner,
   ]);
 export async function tellClient(
-  { order, owner }: { order: TrackedOrder; owner: string },
+  {
+    order,
+    owner,
+    rider,
+  }: { order: TrackedOrder; owner: string; rider?: Rider },
   status: Status,
   send?: Deliver,
 ) {
@@ -221,7 +225,7 @@ export async function tellClient(
     acceptee: ["Commande acceptée", `${shop} prépare votre commande.`],
     en_route: [
       "Votre commande arrive",
-      `Le livreur est parti de ${shop}. Préparez ${money(order.total)}.`,
+      `${rider?.name ? rider.name + " arrive" : "Le livreur est parti"} de ${shop}. Préparez ${money(order.total)}.`,
     ],
     livree: ["Commande livrée", `Bon appétit ! Donnez votre avis sur ${shop}.`],
     refusee: ["Commande refusée", `${shop} ne peut pas la préparer.`],

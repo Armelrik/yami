@@ -144,6 +144,7 @@ const PASSWORD = "motdepasse-test";
         await admin
           .getByLabel("Restaurant", { exact: true })
           .selectOption({ label: restaurant });
+      else await admin.getByLabel("Prénom", { exact: true }).fill("Moussa");
       await admin.tap("Créer l’accès");
       const notice = admin.getByRole("status").filter({ hasText: phone });
       return notice.locator("code").textContent();
@@ -447,6 +448,14 @@ const PASSWORD = "motdepasse-test";
       if (await card(courier).getByText("Sans piment").count())
         throw Error("Précision visible par le livreur");
       await courier.shot("livreur");
+      await client.getByText("En livraison · " + id).waitFor();
+      const call = client.locator(".rider").getByRole("link");
+      if ((await call.getAttribute("href")) !== "tel:+22670000002")
+        throw Error("Livreur non joignable par le client");
+      await client.locator(".rider").getByText("Moussa").waitFor();
+      await client.locator(".rider").scrollIntoViewIfNeeded();
+      await fits("livreur", client);
+      await client.shot("coursier" + width, false);
       await card(courier).getByText("Marquer livrée").click();
       await client.getByText("Livrée · " + id).waitFor();
       await client.tap(first ? "4 étoiles" : "5 étoiles");

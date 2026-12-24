@@ -31,7 +31,7 @@ import { Options, Staff } from "./settings";
 import { ShopList, ShopPage } from "./shops";
 import Validate from "./validate";
 export type Data = Catalog & {
-  staff: (Me & { id: string })[];
+  staff: (Me & { id: string; name: string })[];
   promos: Promo[];
   reviews: AdminReview[];
   rates: Rates;

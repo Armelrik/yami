@@ -37,7 +37,7 @@ export async function balances(): Promise<Balance[]> {
     `FROM order_events e JOIN orders o ON o.id=e.order_id ${join} WHERE e.status='livree'`;
   const [couriers, restaurants, settled] = await Promise.all([
     query(
-      `SELECT d.courier AS id,a.phone AS name,sum(o.total) AS due ${delivered("JOIN deliveries d ON d.order_id=o.id JOIN accounts a ON a.id=d.courier")} GROUP BY d.courier,a.phone`,
+      `SELECT d.courier AS id,coalesce(s.name||' · '||a.phone,a.phone) AS name,sum(o.total) AS due ${delivered("JOIN deliveries d ON d.order_id=o.id JOIN accounts a ON a.id=d.courier LEFT JOIN staff_access s ON s.account_id=a.id")} GROUP BY d.courier,a.phone,s.name`,
     ),
     query(
       `SELECT o.restaurant AS id,r.name,sum(o.dishes-coalesce(o.commission,0)) AS due ${delivered("JOIN restaurants r ON r.id=o.restaurant")} GROUP BY o.restaurant,r.name`,
@@ -63,8 +63,9 @@ export async function balances(): Promise<Balance[]> {
 }
 export async function listSettlements(): Promise<Settlement[]> {
   const rows = await query(
-    `SELECT s.*,coalesce(a.phone,r.name,'') AS name FROM settlements s
+    `SELECT s.*,coalesce(p.name||' · '||a.phone,a.phone,r.name,'') AS name FROM settlements s
      LEFT JOIN accounts a ON s.kind='courier' AND a.id=s.target
+     LEFT JOIN staff_access p ON p.account_id=a.id
      LEFT JOIN restaurants r ON s.kind='restaurant' AND r.id=s.target
      ORDER BY s.created DESC LIMIT 100`,
   );

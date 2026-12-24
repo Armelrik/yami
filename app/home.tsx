@@ -14,6 +14,7 @@ import {
   X,
   House,
   ClipboardList,
+  Phone,
   User,
   LocateFixed,
 } from "lucide-react";
@@ -823,6 +824,18 @@ export default function Home({
                       )}
                     </p>
                     <Timeline order={o} />
+                    {o.rider && (
+                      <div className="notice rider">
+                        <div>
+                          <strong>{o.rider.name || "Votre livreur"}</strong>
+                          {o.rider.name && <div>Votre livreur</div>}
+                          <span>{o.rider.phone}</span>
+                        </div>
+                        <a className="cta" href={"tel:" + o.rider.phone}>
+                          <Phone /> Appeler
+                        </a>
+                      </div>
+                    )}
                     {o.rating ? (
                       <p>
                         Votre note : <Stars value={o.rating} />

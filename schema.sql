@@ -91,6 +91,7 @@ CREATE TABLE IF NOT EXISTS settlements(
 ALTER TABLE dishes ADD COLUMN IF NOT EXISTS description text;
 ALTER TABLE dishes ADD COLUMN IF NOT EXISTS options text;
 ALTER TABLE dish_requests ADD COLUMN IF NOT EXISTS options text;
+ALTER TABLE staff_access ADD COLUMN IF NOT EXISTS name text;
 INSERT INTO restaurants(id,name,image,created) VALUES
  ('0','Chez Awa','/6.webp',0),('1','Le Maquis','/7.webp',1),('2','Chez Fati','/8.webp',2)
 ON CONFLICT DO NOTHING;

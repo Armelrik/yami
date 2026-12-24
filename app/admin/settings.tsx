@@ -24,7 +24,8 @@ export function Staff({ data, run }: { data: Data; run: Send }) {
         <article key={s.id}>
           <div className="row">
             <div>
-              <strong>{s.phone}</strong>
+              <strong>{s.name || s.phone}</strong>
+              {s.name && s.phone + " · "}
               {roles[s.role]}
               {s.restaurant &&
                 " · " +
@@ -41,6 +42,30 @@ export function Staff({ data, run }: { data: Data; run: Send }) {
               Retirer
             </button>
           </div>
+          <details>
+            <summary>
+              {s.name ? "Changer le prénom" : "Ajouter le prénom"}
+            </summary>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                run({
+                  action: "staff-name",
+                  id: s.id,
+                  name: new FormData(e.currentTarget).get("name"),
+                });
+              }}
+            >
+              <input
+                name="name"
+                aria-label={"Prénom de " + s.phone}
+                required
+                maxLength={40}
+                defaultValue={s.name}
+              />
+              <button className="ghost">Enregistrer</button>
+            </form>
+          </details>
         </article>
       ))}
       {pager}
@@ -55,6 +80,7 @@ export function Staff({ data, run }: { data: Data; run: Send }) {
             phone: f.get("phone"),
             role,
             restaurant: f.get("restaurant"),
+            name: f.get("name"),
           });
           if (result) {
             give(result);
@@ -87,6 +113,18 @@ export function Staff({ data, run }: { data: Data; run: Send }) {
               ))}
             </select>
           </>
+        )}
+        Prénom{role !== "courier" && " (facultatif)"}
+        <input
+          name="name"
+          aria-label="Prénom"
+          maxLength={40}
+          required={role === "courier"}
+        />
+        {role === "courier" && (
+          <small>
+            Le client voit ce prénom et ce numéro pendant la livraison.
+          </small>
         )}
         <button className="cta">Créer l’accès</button>
       </form>

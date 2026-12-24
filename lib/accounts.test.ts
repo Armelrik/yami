@@ -107,11 +107,25 @@ test("le personnel ne voit que le nécessaire", async () => {
   assert.ok(await s.takeDelivery(id, c1.id));
   assert.ok(await s.takeDelivery(id, c1.id));
   assert.ok(!(await s.takeDelivery(id, c2.id)));
+  // Le client voit son livreur pendant la course, pas avant ni après.
+  await s.rename(c1.id, "Moussa");
+  const rider = { name: "Moussa", phone: c1.phone };
+  const seenBy = async () => (await s.history("invite"))[0].rider;
+  assert.equal(await seenBy(), undefined);
+  await s.advance(id, 3, { status: "en_route", at: 3 });
+  assert.deepEqual(await seenBy(), rider);
+  assert.deepEqual((await s.staffQueue(admin))[0].rider, rider);
+  // Un nouveau mot de passe garde le prénom.
+  await s.grant(c1.phone, "courier", null);
+  assert.deepEqual(await seenBy(), rider);
   const [mine] = await s.staffQueue(c1);
+  assert.equal(mine.rider, undefined);
   assert.equal(mine.address, "Koulouba · Portail bleu");
-  assert.equal(mine.events.length, 2);
+  assert.equal(mine.events.length, 3);
   assert.equal(mine.note, undefined);
   assert.equal((await s.staffQueue(c2)).length, 0);
+  await s.advance(id, 4, { status: "livree", at: 4 });
+  assert.equal(await seenBy(), undefined);
   await s.purge(Date.now() + 91 * 1440 * MIN);
   const [old] = await s.history("invite");
   assert.deepEqual([old.phone, old.address, old.total], ["", "", 3100]);

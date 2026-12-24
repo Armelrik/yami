@@ -16,7 +16,13 @@ import { allReviews, hideReview } from "../../../lib/reviews";
 import { getRates, isRate, saveRates } from "../../../lib/commissions";
 import { decide, listRequests, propose, withdraw } from "../../../lib/requests";
 import { tellShop } from "../../../lib/push";
-import { grant, listStaff, revoke, underLimit } from "../../../lib/accounts";
+import {
+  grant,
+  listStaff,
+  rename,
+  revoke,
+  underLimit,
+} from "../../../lib/accounts";
 import { can } from "../../../lib/access";
 import {
   categories,
@@ -277,8 +283,18 @@ export async function POST(req: Request) {
         phone,
         role,
         role === "kitchen" ? input.restaurant : null,
+        undefined,
+        text(input.name, 40),
       );
       return Response.json({ phone, password });
+    }
+    case "staff-name": {
+      const name = text(input.name, 40);
+      if (!name) return fail(400, "Prénom invalide : 40 caractères au plus.");
+      if (!(await listStaff()).some((s) => s.id === input.id))
+        return fail(404, "Accès introuvable.");
+      await rename(input.id, name);
+      return ok;
     }
     case "promo": {
       const code = parseCode(input.code),
