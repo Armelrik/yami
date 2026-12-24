@@ -83,6 +83,14 @@ const PASSWORD = "motdepasse-test";
     await admin.getByLabel("Numéro de téléphone").fill("70000000");
     await admin.getByLabel("Mot de passe", { exact: true }).fill(PASSWORD);
     await admin.tap("Créer l’administrateur");
+    await admin.getByText("Avant l’ouverture · 0 sur 6").waitFor();
+    await admin.shot("ouverture");
+    await admin.setViewportSize({ width: 390, height: 800 });
+    await fits("ouverture");
+    await admin.shot("ouverture390");
+    await admin.setViewportSize({ width: 1280, height: 900 });
+    await admin.getByRole("link", { name: /Indiquer un contact/ }).click();
+    await admin.getByLabel("Téléphone de contact").waitFor();
     await admin.go("Réglages", "Équipe");
     const access = async (phone, role, restaurant) => {
       await admin.getByLabel("Téléphone").fill(phone);
@@ -379,6 +387,9 @@ const PASSWORD = "motdepasse-test";
         .waitFor();
       console.log(width, "ok");
     }
+    // Le livreur est là ; le reste concerne de vrais restaurants.
+    await admin.go("Commandes", "En cours");
+    await admin.getByText("Avant l’ouverture · 1 sur 6").waitFor();
     await admin.go("Commandes", "Historique");
     await admin.getByLabel("Rechercher une commande").fill("maquis");
     await admin

@@ -1015,6 +1015,31 @@ main.pro:has(.office) {
   height: 4rem;
   border-radius: 0.8rem;
 }
+.pro .launch {
+  margin: 1.5rem 0 0;
+}
+.launch summary {
+  font-weight: 900;
+}
+.launch p,
+.launch a {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  margin: 0.9rem 0 0;
+}
+.launch p {
+  color: #5d615c;
+}
+.launch svg {
+  flex: none;
+}
+.launch p svg {
+  color: #1c6b1f;
+}
+.launch strong {
+  display: block;
+}
 .state {
   color: #5d615c;
   text-align: right;

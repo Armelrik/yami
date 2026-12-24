@@ -6,6 +6,7 @@ import {
   type Dish,
   type Restaurant,
 } from "../../lib/core";
+import { isSample } from "../../lib/launch";
 import Hours from "../hours";
 import Picture from "../picture";
 import type { Data } from "./admin";
@@ -69,6 +70,7 @@ export function ShopList({ data, run }: { data: Data; run: Send }) {
               <strong>{r.name}</strong>
               {r.zone && r.zone + " · "}
               {count} plat{count > 1 && "s"}
+              {isSample(r) && " · Exemple"}
             </div>
             <span className={r.open ? "state on" : "state"}>
               {shopStatus(r)}

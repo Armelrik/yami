@@ -75,7 +75,7 @@ export default function Accounting() {
               Plats: money(data.total.dishes),
               Livraison: money(data.total.delivery),
               Service: money(data.total.service),
-              Réductions: money(-data.total.discount),
+              Réductions: money(-data.total.discount || 0),
               Encaissé: money(data.total.cash),
             }).map(([label, value]) => (
               <div key={label}>

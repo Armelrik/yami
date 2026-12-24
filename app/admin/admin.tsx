@@ -25,6 +25,7 @@ import Balances from "./balances";
 import Commissions from "./commissions";
 import type { Send } from "./forms";
 import { Promos, Reviews, type AdminReview } from "./offers";
+import Launch from "./launch";
 import History from "./orders";
 import { Options, Staff } from "./settings";
 import { ShopList, ShopPage } from "./shops";
@@ -176,7 +177,12 @@ function Panel({ me, setMe }: { me: Me; setMe: (me: Me | null) => void }) {
         {failed && (
           <p role="alert">Données indisponibles. Rechargez la page.</p>
         )}
-        {tab === "encours" && <Board me={me} />}
+        {tab === "encours" && (
+          <>
+            <Board me={me} />
+            {data && <Launch data={data} />}
+          </>
+        )}
         {tab === "historique" && <History />}
         {tab === "comptes" && <Accounting />}
         {tab === "soldes" && <Balances />}
