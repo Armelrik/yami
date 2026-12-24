@@ -198,6 +198,8 @@ const PASSWORD = "motdepasse-test";
       .filter({ hasText: "Le Maquis" })
       .getByText("3 000 F CFA", { exact: true })
       .waitFor();
+    // Réduction de 300 F à la charge de Yami : 4 300 − 3 000.
+    await admin.getByText("1 300 F CFA", { exact: true }).waitFor();
     await admin.shot("comptes");
     const rated = await open("/restaurant/1");
     await rated.getByText("★ 4,5 (2 avis)").waitFor();

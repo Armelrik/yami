@@ -96,23 +96,33 @@ export default function Accounting() {
               </div>
             </article>
           ))}
-          <h3>Ventes par restaurant</h3>
+          <h3>À verser par restaurant</h3>
           {data.restaurants.map((r, i) => (
             <article key={i}>
               <div className="row">
                 <div>
                   <strong>{r.name}</strong>
                   {count(r.orders)}
-                  {r.discount > 0 && ` · réductions ${money(r.discount)}`}
                 </div>
                 <strong>{money(r.dishes)}</strong>
               </div>
             </article>
           ))}
           <p>
-            Les ventes sont au prix de la carte, avant réductions, sans la
-            livraison ni le service.
+            Prix des plats sans commission. Yami prend les réductions à sa
+            charge : le restaurant touche le prix complet.
           </p>
+          <div className="totals">
+            <div>
+              À verser aux restaurants
+              <span>{money(data.total.dishes)}</span>
+            </div>
+            <div>
+              Reste à Yami
+              <span>{money(data.total.cash - data.total.dishes)}</span>
+            </div>
+          </div>
+          <p>Avant la rémunération des livreurs.</p>
         </>
       )}
     </>
