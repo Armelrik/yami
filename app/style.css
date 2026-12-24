@@ -1267,3 +1267,44 @@ dialog .notice {
 .office .head + .find {
   margin-top: 0.9rem;
 }
+.bars {
+  display: flex;
+  height: 10rem;
+  margin: 0.8rem 0 1rem;
+}
+.bars button {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0;
+  padding: 0;
+  border-radius: 0;
+}
+.bars button i {
+  flex: none;
+  width: calc(100% - 2px);
+  max-width: 1.5rem;
+  max-height: calc(100% - 1.5rem);
+  border-radius: 4px 4px 0 0;
+  background: var(--green);
+  opacity: 0.55;
+}
+.bars button i.on {
+  opacity: 1;
+}
+.bars button span {
+  flex: none;
+  width: 100%;
+  height: 1.5rem;
+  border-top: 1px solid var(--line);
+  font-size: 0.8rem;
+  line-height: 1.5rem;
+  white-space: nowrap;
+}
+.office th {
+  text-align: left;
+  padding: 0.3rem 1.5rem 0.3rem 0;
+}

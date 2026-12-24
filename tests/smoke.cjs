@@ -528,6 +528,16 @@ const PASSWORD = "motdepasse-test";
     // Commission propre au Maquis : 12,5 % de 1 500 F, arrondi à 188 F, deux fois.
     await admin.getByText("1 676 F CFA", { exact: true }).waitFor();
     await admin.shot("comptes");
+    await admin.go("Finances", "Statistiques");
+    await admin.getByText(/^Au plus fort/).waitFor();
+    // Les deux commandes portent sur le même plat, une unité chacune.
+    await admin
+      .getByRole("article")
+      .filter({ hasText: "Brochettes de test" })
+      .getByText("2", { exact: true })
+      .waitFor();
+    await admin.getByText("Temps de préparation moyen").waitFor();
+    await admin.shot("statistiques");
     await admin.go("Finances", "Soldes");
     const holder = admin
       .getByRole("article")
@@ -605,6 +615,7 @@ const PASSWORD = "motdepasse-test";
       "restaurants/liste/1/fiche",
       "finances/comptes",
       "finances/soldes",
+      "finances/statistiques",
       "finances/commissions",
       "promos/codes",
       "reglages/equipe",

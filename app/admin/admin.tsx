@@ -21,6 +21,7 @@ import { api } from "../client";
 import { Board } from "../pro/pro";
 import Shell from "../shell";
 import Accounting from "./accounting";
+import Statistics from "./statistics";
 import Balances from "./balances";
 import Commissions from "./commissions";
 import type { Send } from "./forms";
@@ -53,7 +54,12 @@ const menu = {
   finances: {
     name: "Finances",
     icon: Wallet,
-    tabs: { comptes: "Comptes", soldes: "Soldes", commissions: "Commissions" },
+    tabs: {
+      comptes: "Comptes",
+      soldes: "Soldes",
+      commissions: "Commissions",
+      statistiques: "Statistiques",
+    },
   },
   promos: { name: "Promos", icon: Tag, tabs: { codes: "Codes promo" } },
   reglages: {
@@ -191,6 +197,7 @@ function Panel({ me, setMe }: { me: Me; setMe: (me: Me | null) => void }) {
         {tab === "historique" && <History />}
         {tab === "comptes" && <Accounting />}
         {tab === "soldes" && <Balances />}
+        {tab === "statistiques" && <Statistics />}
         {tab === "compte" && (
           <>
             <h2>Mon compte</h2>

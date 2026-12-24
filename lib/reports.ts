@@ -1,6 +1,6 @@
 import type { Order } from "./core";
 import { query } from "./db";
-const DAY = 86400000;
+export const DAY = 86400000;
 // Jour « AAAA-MM-JJ » en début de journée ; Ouagadougou est à l'heure UTC.
 export function parseDay(input: unknown) {
   if (typeof input !== "string" || !/^\d{4}-\d\d-\d\d$/.test(input))
