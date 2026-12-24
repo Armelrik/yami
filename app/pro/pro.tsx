@@ -7,6 +7,8 @@ import {
   labels,
   nextMoves,
   type Status,
+  delays,
+  readyText,
 } from "../../lib/flow";
 import AccountBox, {
   PasswordForm,
@@ -188,12 +190,12 @@ export function Board({ me }: { me: Me }) {
       (me.role === "admin" ? "Administration" : "Espace pro") +
       " • Yami";
   }, [orders]);
-  async function move(id: string, status: Status) {
+  async function move(id: string, status: Status, minutes?: number) {
     if (status === "annulee" && !confirm("Annuler cette commande ?")) return;
     wait(true);
     warn("");
     try {
-      await api({ id, status }, "PATCH");
+      await api({ id, status, minutes }, "PATCH");
     } catch {
       warn("Action refusée : la commande a peut-être déjà évolué.");
     } finally {
@@ -255,19 +257,42 @@ export function Board({ me }: { me: Me }) {
               </>
             )}
           </p>
+          {readyText(o.events) && (
+            <p className="notice">À finir {readyText(o.events)}</p>
+          )}
+          {current(o.events) === "recue" && (
+            <>
+              <p>Accepter, commande prête dans :</p>
+              <div className="actions">
+                {delays.map((n) => (
+                  <button
+                    key={n}
+                    className="cta"
+                    disabled={busy}
+                    aria-label={`Accepter, prête dans ${n} minutes`}
+                    onClick={() => move(o.id, "acceptee", n)}
+                  >
+                    {n} min
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
           <div className="actions">
-            {nextMoves(current(o.events), me.role).map((m) => (
-              <button
-                key={m.to}
-                className={
-                  m.to === "refusee" || m.to === "annulee" ? "ghost" : "cta"
-                }
-                disabled={busy}
-                onClick={() => move(o.id, m.to)}
-              >
-                {m.label}
-              </button>
-            ))}
+            {nextMoves(current(o.events), me.role)
+              .filter((m) => m.to !== "acceptee")
+              .map((m) => (
+                <button
+                  key={m.to}
+                  className={
+                    m.to === "refusee" || m.to === "annulee" ? "ghost" : "cta"
+                  }
+                  disabled={busy}
+                  onClick={() => move(o.id, m.to)}
+                >
+                  {m.label}
+                </button>
+              ))}
           </div>
         </article>
       ))}

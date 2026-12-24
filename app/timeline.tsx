@@ -1,10 +1,5 @@
 import type { TrackedOrder } from "../lib/core";
-import { labels, path, type OrderEvent } from "../lib/flow";
-const hour = (at: number) =>
-  new Date(at).toLocaleTimeString("fr-FR", {
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+import { hour, labels, path, readyText, type OrderEvent } from "../lib/flow";
 export default function Timeline({ order }: { order: TrackedOrder }) {
   const done: OrderEvent[] = [
     { status: "recue", at: order.time },
@@ -27,7 +22,9 @@ export default function Timeline({ order }: { order: TrackedOrder }) {
         </li>
       ))}
       {upcoming.map((s) => (
-        <li key={s}>{labels[s]}</li>
+        <li key={s}>
+          {labels[s]} {s === "prete" && <time>{readyText(order.events)}</time>}
+        </li>
       ))}
     </ol>
   );

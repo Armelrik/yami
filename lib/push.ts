@@ -4,7 +4,7 @@ import type { Account } from "./accounts";
 import { hash } from "./accounts";
 import { money, zoneOf, type Rider, type TrackedOrder } from "./core";
 import { query } from "./db";
-import type { Status } from "./flow";
+import { readyText, type Status } from "./flow";
 export type Notice = {
   title: string;
   body: string;
@@ -220,9 +220,13 @@ export async function tellClient(
   status: Status,
   send?: Deliver,
 ) {
-  const shop = order.restaurantName;
+  const shop = order.restaurantName,
+    ready = readyText(order.events);
   const messages: Partial<Record<Status, [string, string]>> = {
-    acceptee: ["Commande acceptée", `${shop} prépare votre commande.`],
+    acceptee: [
+      "Commande acceptée",
+      `${shop} prépare votre commande.${ready && ` Elle sera prête ${ready}.`}`,
+    ],
     en_route: [
       "Votre commande arrive",
       `${rider?.name ? rider.name + " arrive" : "Le livreur est parti"} de ${shop}. Préparez ${money(order.total)}.`,

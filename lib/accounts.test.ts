@@ -99,7 +99,9 @@ test("le personnel ne voit que le nécessaire", async () => {
   assert.equal((await s.staffQueue(maquis)).length, 0);
   assert.equal((await s.staffQueue(c1)).length, 0);
   assert.equal((await s.staffQueue(admin)).length, 1);
-  await s.advance(id, 1, { status: "acceptee", at: 1 });
+  await s.advance(id, 1, { status: "acceptee", at: 1, ready: 9 });
+  const [cooking] = await s.history("invite");
+  assert.deepEqual(cooking.events, [{ status: "acceptee", at: 1, ready: 9 }]);
   await s.advance(id, 2, { status: "prete", at: 2 });
   assert.equal((await s.staffQueue(awa)).length, 0);
   const [open] = await s.staffQueue(c1);

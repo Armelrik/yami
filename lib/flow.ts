@@ -10,7 +10,23 @@ export const labels = {
   annulee: "Annulée",
 };
 export type Status = keyof typeof labels;
-export type OrderEvent = { status: Status; at: number };
+// ready : heure prévue de fin de préparation, donnée en acceptant.
+export type OrderEvent = { status: Status; at: number; ready?: number };
+export const delays = [15, 30, 45];
+export const hour = (at: number) =>
+  new Date(at).toLocaleTimeString("fr-FR", {
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: "Africa/Ouagadougou",
+  });
+// Annonce tant que la commande se prépare ; une heure dépassée n'est plus donnée.
+export function readyText(events: OrderEvent[], now = Date.now()) {
+  const last = events.at(-1);
+  if (last?.status !== "acceptee" || !last.ready) return "";
+  return last.ready > now
+    ? "vers " + hour(last.ready)
+    : "d’un moment à l’autre";
+}
 export const path: Status[] = [
   "recue",
   "acceptee",

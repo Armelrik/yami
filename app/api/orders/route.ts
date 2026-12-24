@@ -15,7 +15,13 @@ import {
   takeDelivery,
 } from "../../../lib/store";
 import { announce, tellClient } from "../../../lib/push";
-import { allowed, current, moves, type Status } from "../../../lib/flow";
+import {
+  allowed,
+  current,
+  delays,
+  moves,
+  type Status,
+} from "../../../lib/flow";
 import { clientIp, currentAccount, guestId } from "../../../lib/identity";
 const uuid = /^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
 const isJson = (req: Request) =>
@@ -133,6 +139,13 @@ export async function PATCH(req: Request) {
       : undefined;
   if (!move || typeof input.id !== "string" || !uuid.test(input.id))
     return new Response(null, { status: 400 });
+  // Un écran resté ouvert sur l'ancienne version accepte sans donner de délai.
+  const { minutes } = input;
+  if (
+    minutes !== undefined &&
+    (status !== "acceptee" || !delays.includes(minutes))
+  )
+    return new Response(null, { status: 400 });
   const found = await find(input.id);
   const staff = account && account.role !== "client" ? account : null;
   if (!found || (!staff && found.owner !== client.id))
@@ -144,12 +157,14 @@ export async function PATCH(req: Request) {
       : client;
   if (!can(actor, move.action, found))
     return new Response(null, { status: 403 });
+  const now = Date.now();
   if (
     !allowed(actor.role, current(found.order.events), status) ||
     (move.action === "take" && !(await takeDelivery(input.id, actor.id))) ||
     !(await advance(input.id, found.order.events.length + 1, {
       status,
-      at: Date.now(),
+      at: now,
+      ready: minutes && now + minutes * 60000,
     }))
   )
     return new Response(null, { status: 409 });

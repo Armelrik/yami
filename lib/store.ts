@@ -19,7 +19,11 @@ const toOrder = (r: Row, steps: Row[]): TrackedOrder => ({
   time: Number(r.confirmed),
   events: steps
     .filter((e) => e.order_id === r.id)
-    .map((e) => ({ status: e.status as Status, at: Number(e.at) })),
+    .map((e) => ({
+      status: e.status as Status,
+      at: Number(e.at),
+      ...(e.ready ? { ready: Number(e.ready) } : {}),
+    })),
 });
 // La commission est figée ici, dans sa propre colonne : ni le client ni la
 // cuisine ne la reçoivent, et un nouveau taux ne change pas les comptes passés.
@@ -101,7 +105,7 @@ async function select(where: string, params: (string | number)[], end: string) {
       params,
     ),
     query(
-      `SELECT e.order_id,e.status,e.at FROM order_events e WHERE e.order_id IN (SELECT o.id FROM orders o LEFT JOIN deliveries d ON d.order_id=o.id WHERE o.confirmed IS NOT NULL AND ${where} ${end}) ORDER BY e.step`,
+      `SELECT e.order_id,e.status,e.at,e.ready FROM order_events e WHERE e.order_id IN (SELECT o.id FROM orders o LEFT JOIN deliveries d ON d.order_id=o.id WHERE o.confirmed IS NOT NULL AND ${where} ${end}) ORDER BY e.step`,
       params,
     ),
   ]);
@@ -200,8 +204,8 @@ export async function takeDelivery(id: string, courier: string) {
 // La clé (order_id, step) arbitre deux transitions simultanées : une seule passe.
 export async function advance(id: string, step: number, event: OrderEvent) {
   const rows = await query(
-    "INSERT INTO order_events(order_id,step,status,at) VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING RETURNING step",
-    [id, step, event.status, event.at],
+    "INSERT INTO order_events(order_id,step,status,at,ready) VALUES($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING RETURNING step",
+    [id, step, event.status, event.at, event.ready ?? null],
   );
   // Une commande qui n'aboutit pas rend son code promo.
   if (rows.length && (event.status === "refusee" || event.status === "annulee"))

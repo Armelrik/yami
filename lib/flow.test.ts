@@ -1,6 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { allowed, current, isActive, moves, nextMoves, path } from "./flow";
+import {
+  allowed,
+  current,
+  isActive,
+  moves,
+  nextMoves,
+  path,
+  readyText,
+} from "./flow";
 import { can } from "./access";
 const targets = (...args: Parameters<typeof nextMoves>) =>
   nextMoves(...args).map((m) => m.to);
@@ -8,6 +16,12 @@ test("le parcours nominal s’enchaîne sans saut", () => {
   path.slice(1).forEach((to, i) => assert.equal(moves[to]?.from, path[i]));
   assert.equal(current([]), "recue");
   assert.equal(current([{ status: "acceptee", at: 1 }]), "acceptee");
+  const ready = Date.parse("2026-01-01T19:40:00Z"),
+    cooking = [{ status: "acceptee" as const, at: 1, ready }];
+  assert.equal(readyText(cooking, ready - 1), "vers 19:40");
+  assert.equal(readyText(cooking, ready), "d’un moment à l’autre");
+  assert.equal(readyText([{ status: "acceptee", at: 1 }]), "");
+  assert.equal(readyText([...cooking, { status: "prete", at: 2 }], 0), "");
 });
 test("chaque rôle ne voit que ses transitions", () => {
   assert.deepEqual(targets("recue", "kitchen"), ["acceptee", "refusee"]);

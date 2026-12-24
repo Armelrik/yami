@@ -52,6 +52,9 @@ test("suivi client : ses seules commandes, sans relancer un appareil disparu", a
     phone: "+22670999999",
     address: "Koulouba · Portail bleu",
     total: 3500,
+    events: [
+      { status: "acceptee", at: 1, ready: Date.parse("2099-01-01T19:40:00Z") },
+    ],
   };
   let seen: string[] = [],
     texts = "";
@@ -71,6 +74,7 @@ test("suivi client : ses seules commandes, sans relancer un appareil disparu", a
   ] as const)
     await p.tellClient(found, status, send);
   assert.deepEqual(seen, Array(5).fill("a"));
+  assert.match(texts, /Elle sera prête vers 19:40\./);
   assert.match(texts, /Préparez 3\s500\sF CFA/);
   for (const secret of ["Secrète", "70999999", "Koulouba"])
     assert.ok(!texts.includes(secret), secret);

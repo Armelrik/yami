@@ -437,7 +437,15 @@ const PASSWORD = "motdepasse-test";
         .getByText(/Commande d’essai/)
         .waitFor();
       await kitchen.shot("cuisine");
-      await card(kitchen).getByText("Accepter").click();
+      await fits("accepter", kitchen);
+      await card(kitchen).getByLabel("Accepter, prête dans 30 minutes").click();
+      await card(kitchen)
+        .getByText(/À finir vers \d\d:\d\d/)
+        .waitFor();
+      await kitchen.shot("preparation");
+      await client.getByText("En préparation · " + id).waitFor();
+      await client.getByText(/^vers \d\d:\d\d$/).waitFor();
+      await client.shot("delai" + width, false);
       await card(kitchen).getByText("Marquer prête").click();
       const courier = await login("70000002", rider);
       await card(courier).waitFor();
