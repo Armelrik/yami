@@ -9,7 +9,9 @@ test("un livreur ne voit que ses courses et ses remises", async () => {
   const { getCatalog, setOpen } = await import("./catalog");
   const { quote } = await import("./core");
   const { grant, openSession } = await import("./accounts");
+  const { getPay, savePay } = await import("./pay");
   const s = await import("./store");
+  assert.equal(await getPay(), 500);
   const day = new Date().setUTCHours(0, 0, 0, 0),
     DAY = 86400000;
   await setOpen("0", true);
@@ -39,6 +41,8 @@ test("un livreur ne voit que ses courses et ses remises", async () => {
     await s.advance(id, 1, { status, at });
   };
   await run(a, day);
+  // Un nouveau montant ne change pas les courses déjà prises.
+  await savePay(700);
   await run(a, day + DAY - 1);
   await run(a, day - DAY);
   await run(a, day, "annulee");
@@ -54,19 +58,27 @@ test("un livreur ne voit que ses courses et ses remises", async () => {
   assert.ok(await settle(pay));
   const mine = await rounds(a, day, day);
   assert.deepEqual(
-    mine.runs.map((r) => [r.restaurant, r.total, r.at]),
+    mine.runs.map((r) => [r.restaurant, r.total, r.pay, r.at]),
     [
-      ["Chez Awa", 3100, day + DAY - 1],
-      ["Chez Awa", 3100, day],
+      ["Chez Awa", 3100, 700, day + DAY - 1],
+      ["Chez Awa", 3100, 500, day],
     ],
   );
   // Le solde est celui que voit l'administrateur.
-  assert.deepEqual([mine.due, mine.paid], [9300, 5000]);
+  assert.deepEqual(
+    [mine.cash, mine.kept, mine.due, mine.paid],
+    [9300, 1900, 7400, 5000],
+  );
   const same = (await balances()).find((x) => x.id === a)!;
   assert.deepEqual([same.due, same.settled], [mine.due, mine.paid]);
   const text = JSON.stringify(mine);
   for (const secret of ["Secrète", "70999999", "Koulouba", "interne"])
     assert.ok(!text.includes(secret), secret);
   const other = await rounds(b, day, day);
-  assert.deepEqual([other.runs.length, other.due, other.paid], [1, 3100, 0]);
+  assert.deepEqual([other.runs.length, other.due, other.paid], [1, 2400, 0]);
+  // Un administrateur qui livre lui-même ne gagne rien.
+  await grant("+22660000003", "admin", null);
+  const boss = (await openSession("+22660000003")).account.id;
+  await run(boss, day);
+  assert.equal((await rounds(boss, day, day)).kept, 0);
 });

@@ -25,7 +25,7 @@ export async function eraseTrials() {
   await backfill();
   const [delivered, settled] = await Promise.all([
     query(
-      `SELECT o.id,o.restaurant,o.total,o.dishes,o.commission,d.courier FROM order_events e JOIN orders o ON o.id=e.order_id
+      `SELECT o.id,o.restaurant,o.total,o.dishes,o.commission,d.courier,d.pay FROM order_events e JOIN orders o ON o.id=e.order_id
        LEFT JOIN deliveries d ON d.order_id=o.id WHERE e.status='livree'`,
     ),
     query(
@@ -49,7 +49,7 @@ export async function eraseTrials() {
         (s, r) =>
           s +
           (kind === "courier"
-            ? Number(r.total)
+            ? Number(r.total) - Number(r.pay ?? 0)
             : Number(r.dishes) - Number(r.commission ?? 0)),
         0,
       );

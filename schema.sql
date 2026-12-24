@@ -93,6 +93,7 @@ ALTER TABLE dishes ADD COLUMN IF NOT EXISTS options text;
 ALTER TABLE dish_requests ADD COLUMN IF NOT EXISTS options text;
 ALTER TABLE staff_access ADD COLUMN IF NOT EXISTS name text;
 ALTER TABLE order_events ADD COLUMN IF NOT EXISTS ready bigint;
+ALTER TABLE deliveries ADD COLUMN IF NOT EXISTS pay integer;
 INSERT INTO restaurants(id,name,image,created) VALUES
  ('0','Chez Awa','/6.webp',0),('1','Le Maquis','/7.webp',1),('2','Chez Fati','/8.webp',2)
 ON CONFLICT DO NOTHING;

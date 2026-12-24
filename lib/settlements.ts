@@ -7,7 +7,9 @@ export type Balance = {
   kind: Kind;
   id: string;
   name: string;
+  // Pour un livreur, due est déjà diminué de ce qu'il a gagné (kept).
   due: number;
+  kept: number;
   settled: number;
 };
 export type Settlement = {
@@ -37,7 +39,7 @@ export async function balances(): Promise<Balance[]> {
     `FROM order_events e JOIN orders o ON o.id=e.order_id ${join} WHERE e.status='livree'`;
   const [couriers, restaurants, settled] = await Promise.all([
     query(
-      `SELECT d.courier AS id,coalesce(s.name||' · '||a.phone,a.phone) AS name,sum(o.total) AS due ${delivered("JOIN deliveries d ON d.order_id=o.id JOIN accounts a ON a.id=d.courier LEFT JOIN staff_access s ON s.account_id=a.id")} GROUP BY d.courier,a.phone,s.name`,
+      `SELECT d.courier AS id,coalesce(s.name||' · '||a.phone,a.phone) AS name,sum(o.total-coalesce(d.pay,0)) AS due,sum(coalesce(d.pay,0)) AS kept ${delivered("JOIN deliveries d ON d.order_id=o.id JOIN accounts a ON a.id=d.courier LEFT JOIN staff_access s ON s.account_id=a.id")} GROUP BY d.courier,a.phone,s.name`,
     ),
     query(
       `SELECT o.restaurant AS id,r.name,sum(o.dishes-coalesce(o.commission,0)) AS due ${delivered("JOIN restaurants r ON r.id=o.restaurant")} GROUP BY o.restaurant,r.name`,
@@ -52,6 +54,7 @@ export async function balances(): Promise<Balance[]> {
       id: String(r.id),
       name: String(r.name),
       due: Number(r.due),
+      kept: Number(r.kept ?? 0),
       settled: Number(
         settled.find((s) => s.kind === kind && s.target === r.id)?.amount ?? 0,
       ),

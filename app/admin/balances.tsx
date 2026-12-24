@@ -96,7 +96,9 @@ export default function Balances() {
           <div className="row">
             <div>
               <strong>{b.name}</strong>
-              {w.due} {money(b.due)} · {w.settled} {money(b.settled)}
+              {w.due} {money(b.due + b.kept)} ·{" "}
+              {b.kept > 0 && `gagné ${money(b.kept)} · `}
+              {w.settled} {money(b.settled)}
             </div>
             <strong>{money(b.due - b.settled)}</strong>
           </div>

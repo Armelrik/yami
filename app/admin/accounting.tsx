@@ -34,6 +34,7 @@ export default function Accounting() {
                 <div>
                   <strong>{c.name}</strong>
                   {count(c.orders)}
+                  {c.pay > 0 && ` · gagné ${money(c.pay)}`}
                 </div>
                 <strong>{money(c.cash)}</strong>
               </div>
@@ -62,15 +63,21 @@ export default function Accounting() {
               <span>{money(data.total.dishes - data.total.commission)}</span>
             </div>
             <div>
+              Gagné par les livreurs
+              <span>{money(data.total.pay)}</span>
+            </div>
+            <div>
               Reste à Yami
               <span>
                 {money(
-                  data.total.cash - data.total.dishes + data.total.commission,
+                  data.total.cash -
+                    data.total.dishes +
+                    data.total.commission -
+                    data.total.pay,
                 )}
               </span>
             </div>
           </div>
-          <p>Avant la rémunération des livreurs.</p>
         </>
       )}
     </>

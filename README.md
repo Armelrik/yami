@@ -32,6 +32,8 @@ Comptes (lib/reports.ts) : l’administrateur voit par période les espèces enc
 
 Commissions (lib/commissions.ts) : un taux général et, au besoin, un taux par restaurant, réglés dans /admin. Le montant est figé dans orders.commission à la commande ; les commandes antérieures à cette colonne comptent pour zéro. Les taux ne sont envoyés qu’à l’administrateur ; chaque restaurant voit le sien, avec ses ventes et ses versements, dans « Mes chiffres » (lib/earnings.ts). Chaque livreur y voit ses courses et les espèces à remettre (lib/rounds.ts).
 
+Rémunération des livreurs (lib/pay.ts) : un montant fixe par course, 500 F CFA au départ, réglé sous les commissions dans /admin. Il est figé dans deliveries.pay à la prise en charge ; le livreur le garde sur ses espèces et remet le reste. Les courses antérieures à cette colonne comptent pour zéro.
+
 Notifications (lib/push.ts) : le personnel les active par appareil dans /pro ou /admin (Web Push, sans prestataire). Nouvelle commande : le restaurant et l’administrateur ; commande prête : les livreurs ; refus ou annulation : les personnes concernées. Les messages ne contiennent aucune coordonnée du client. Les clés d’envoi sont créées au premier usage (settings, ligne 3) ; les effacer oblige chacun à réactiver. Un client peut suivre sa commande de la même façon depuis « Mes commandes » (table client_devices). Sur iPhone, Yami doit d’abord être ajouté à l’écran d’accueil.
 
 Soldes (lib/settlements.ts) : l’administrateur enregistre les remises d’espèces des livreurs et les versements aux restaurants. Le solde couvre toutes les commandes livrées ; un montant supérieur au solde est refusé et une erreur s’annule sans s’effacer.

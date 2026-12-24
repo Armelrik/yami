@@ -26,6 +26,7 @@ import Balances from "./balances";
 import Commissions from "./commissions";
 import type { Send } from "./forms";
 import { Promos, Reviews, type AdminReview } from "./offers";
+import Pay from "./pay";
 import Launch from "./launch";
 import History from "./orders";
 import { Options, Staff } from "./settings";
@@ -34,6 +35,7 @@ import Validate from "./validate";
 export type Data = Catalog & {
   staff: (Me & { id: string; name: string })[];
   trials: number;
+  pay: number;
   promos: Promo[];
   reviews: AdminReview[];
   rates: Rates;
@@ -228,6 +230,7 @@ function Panel({ me, setMe }: { me: Me; setMe: (me: Me | null) => void }) {
                 run={run}
               />
             )}
+            {tab === "commissions" && <Pay pay={data.pay} run={run} />}
             {tab === "codes" && <Promos promos={data.promos} run={run} />}
             {tab === "equipe" && <Staff data={data} run={run} />}
             {(tab === "livraison" || tab === "contact") && (

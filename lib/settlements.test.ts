@@ -13,6 +13,7 @@ test("soldes : remises, versements, doublons, excès et annulation", async () =>
   const { query } = await import("./db");
   const s = await import("./store");
   await setOpen("0", true);
+  await (await import("./pay")).savePay(0);
   await saveRates({ base: 1000, shops: {} });
   await grant("+22660000001", "courier", null);
   const courier = (await openSession("+22660000001")).account.id;

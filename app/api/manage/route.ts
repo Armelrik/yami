@@ -31,6 +31,7 @@ import {
   parsePhone,
 } from "../../../lib/core";
 import { countTrials, eraseTrials } from "../../../lib/trials";
+import { getPay, savePay } from "../../../lib/pay";
 import { parseOptions } from "../../../lib/options";
 import { currentAccount } from "../../../lib/identity";
 const fail = (status: number, error: string) =>
@@ -48,18 +49,18 @@ export async function GET() {
   const catalog = await getCatalog();
   const headers = { "Cache-Control": "private, no-store" };
   if (can(me, "admin")) {
-    const [staff, promos, reviews, rates, requests, trials] = await Promise.all(
-      [
+    const [staff, promos, reviews, rates, requests, trials, pay] =
+      await Promise.all([
         listStaff(),
         listPromos(),
         allReviews(),
         getRates(),
         listRequests(),
         countTrials(),
-      ],
-    );
+        getPay(),
+      ]);
     return Response.json(
-      { ...catalog, staff, promos, reviews, rates, requests, trials },
+      { ...catalog, staff, promos, reviews, rates, requests, trials, pay },
       { headers },
     );
   }
@@ -224,6 +225,12 @@ export async function POST(req: Request) {
         return fail(400, "Demande invalide.");
       await setDemo(input.value);
       return ok;
+    case "pay": {
+      const value = amount(input.value, 0);
+      if (value === null) return fail(400, "Montant invalide.");
+      await savePay(value);
+      return ok;
+    }
     case "erase-trials":
       return Response.json(await eraseTrials());
     case "decide": {

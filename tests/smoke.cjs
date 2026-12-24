@@ -168,6 +168,14 @@ const PASSWORD = "motdepasse-test";
     await admin.getByLabel("Taux du restaurant").fill("12.5");
     await admin.tap("Enregistrer ce taux");
     await admin.getByText("Le Maquis : 12,5 %.").waitFor();
+    if ((await admin.getByLabel("Montant par course").inputValue()) !== "500")
+      throw Error("Montant par course attendu : 500 F");
+    await admin.getByLabel("Montant par course").fill("600");
+    await admin.tap("Enregistrer le montant");
+    await admin.getByText("600 F CFA par course.").waitFor();
+    await admin.getByLabel("Montant par course").fill("500");
+    await admin.tap("Enregistrer le montant");
+    await admin.getByText("500 F CFA par course.").waitFor();
     await admin.shot("commissions");
     await admin.go("Promos");
     await admin.getByLabel("Code", { exact: true }).fill("test20");
@@ -526,7 +534,8 @@ const PASSWORD = "motdepasse-test";
       .getByText("2 624 F CFA", { exact: true })
       .waitFor();
     // Commission propre au Maquis : 12,5 % de 1 500 F, arrondi à 188 F, deux fois.
-    await admin.getByText("1 676 F CFA", { exact: true }).waitFor();
+    // Moins 500 F par course pour le livreur.
+    await admin.getByText("676 F CFA", { exact: true }).waitFor();
     await admin.shot("comptes");
     await admin.go("Finances", "Statistiques");
     await admin.getByText(/^Au plus fort/).waitFor();
@@ -543,9 +552,9 @@ const PASSWORD = "motdepasse-test";
       .getByRole("article")
       .filter({ hasText: "Encaissé 4 300 F CFA" });
     await holder.getByText("Enregistrer une remise").click();
-    await holder.getByLabel("Montant").fill("4000");
+    await holder.getByLabel("Montant").fill("3000");
     await holder.getByRole("button", { name: "Enregistrer" }).click();
-    await admin.getByText("remis 4 000 F CFA").waitFor();
+    await admin.getByText("remis 3 000 F CFA").waitFor();
     // Le restaurant voit ses ventes et sa commission, pas le reste des comptes.
     await kitchen.getByRole("link", { name: "Mes chiffres" }).click();
     await kitchen
@@ -571,6 +580,7 @@ const PASSWORD = "motdepasse-test";
     await rounds.getByRole("link", { name: "Mes chiffres" }).click();
     await rounds.getByText("300 F CFA", { exact: true }).waitFor();
     await rounds.getByText("Courses livrées").waitFor();
+    await rounds.getByText("1 000 F CFA").first().waitFor();
     if ((await rounds.getByRole("article").count()) !== 2)
       throw Error("Courses du livreur incomplètes");
     if (await rounds.getByText("+22670000009").count())

@@ -3,6 +3,7 @@ import { current, type OrderEvent, type Status } from "./flow";
 import type { Account } from "./accounts";
 import { query } from "./db";
 import { commission } from "./commissions";
+import { getPay } from "./pay";
 import { claimPromo, releasePromo } from "./promos";
 type Row = Record<string, unknown>;
 const DAY = 86400000;
@@ -191,10 +192,12 @@ export async function find(id: string) {
   return (await select("o.id=$1", [id], "")).at(0);
 }
 // Le premier livreur obtient la commande ; un nouvel essai du même reste valide.
+// Son montant est figé ici. Un administrateur qui livre n'est pas rémunéré.
 export async function takeDelivery(id: string, courier: string) {
   await query(
-    "INSERT INTO deliveries(order_id,courier) VALUES($1,$2) ON CONFLICT DO NOTHING",
-    [id, courier],
+    `INSERT INTO deliveries(order_id,courier,pay)
+     VALUES($1,$2,CASE WHEN EXISTS(SELECT 1 FROM accounts WHERE id=$2 AND role='courier') THEN $3 ELSE 0 END) ON CONFLICT DO NOTHING`,
+    [id, courier, await getPay()],
   );
   const rows = await query("SELECT courier FROM deliveries WHERE order_id=$1", [
     id,

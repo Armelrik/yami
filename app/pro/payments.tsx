@@ -5,16 +5,19 @@ import { usePages } from "../admin/pager";
 export default function Payments({
   title,
   due,
+  kept,
   paid,
   left,
   data,
 }: {
   title: string;
   due: string;
+  kept?: string;
   paid: string;
   left: string;
   data: {
     due: number;
+    kept?: number;
     paid: number;
     payments: { amount: number; at: number }[];
   };
@@ -26,8 +29,14 @@ export default function Payments({
       <div className="totals">
         <div>
           {due}
-          <span>{money(data.due)}</span>
+          <span>{money(data.due + (data.kept ?? 0))}</span>
         </div>
+        {kept && (
+          <div>
+            {kept}
+            <span>{money(data.kept ?? 0)}</span>
+          </div>
+        )}
         <div>
           {paid}
           <span>{money(data.paid)}</span>

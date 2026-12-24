@@ -17,6 +17,7 @@ export default function MyRounds() {
         <Payments
           title="Espèces à remettre"
           due="Encaissé depuis le début"
+          kept="Gagné, à garder"
           paid="Déjà remis"
           left="À remettre"
           data={last.current}
@@ -41,6 +42,10 @@ function Runs({ runs }: { runs: Rounds["runs"] }) {
         <div>
           Encaissé
           <span>{money(runs.reduce((s, r) => s + r.total, 0))}</span>
+        </div>
+        <div>
+          Gagné
+          <span>{money(runs.reduce((s, r) => s + r.pay, 0))}</span>
         </div>
       </div>
       {shown.map((r) => (

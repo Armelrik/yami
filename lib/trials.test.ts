@@ -12,6 +12,7 @@ test("effacer les essais laisse les vraies commandes et leurs comptes", async ()
   const { query } = await import("./db");
   const s = await import("./store");
   await setOpen("0", true);
+  await (await import("./pay")).savePay(0);
   const rider = async (phone: string) => {
     await grant(phone, "courier", null);
     return (await openSession(phone)).account.id;
