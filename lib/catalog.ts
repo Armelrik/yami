@@ -75,7 +75,11 @@ export async function saveRestaurant(
     );
 }
 export async function saveDish(
-  d: Omit<Dish, "id" | "image" | "available"> & { id?: string; image?: string },
+  d: Omit<Dish, "id" | "image" | "available"> & {
+    id?: string;
+    newId?: string;
+    image?: string;
+  },
 ) {
   if (d.id)
     await query(
@@ -92,9 +96,9 @@ export async function saveDish(
     );
   else
     await query(
-      "INSERT INTO dishes(id,name,price,category,restaurant,description,image,created) VALUES($1,$2,$3,$4,$5,$6,$7,$8)",
+      "INSERT INTO dishes(id,name,price,category,restaurant,description,image,created) VALUES($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT DO NOTHING",
       [
-        randomUUID(),
+        d.newId ?? randomUUID(),
         d.name,
         d.price,
         d.category,

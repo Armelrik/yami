@@ -16,6 +16,8 @@ import AccountBox, {
   type Me,
 } from "../account";
 import { api, usePolling } from "../client";
+import type { DishRequest } from "../../lib/requests";
+import Dishes from "../admin/dishes";
 import Hours from "../hours";
 import { usePages } from "../admin/pager";
 import Alerts from "../alerts";
@@ -32,6 +34,8 @@ export default function Pro() {
           <StaffLogin onChange={setMe} />
           <p>Accès oublié ? L’administrateur peut vous en créer un nouveau.</p>
         </>
+      ) : me.role === "kitchen" ? (
+        <Kitchen key={me.phone} me={me} setMe={setMe} />
       ) : (
         <>
           <AccountBox me={me} onChange={setMe} />
@@ -42,7 +46,6 @@ export default function Pro() {
               {me.role === "admin" && (
                 <a href="/admin">Administration du site</a>
               )}
-              {me.role === "kitchen" && <ShopControls />}
               <Board key={me.phone} me={me} />
               <PasswordForm />
             </>
@@ -52,67 +55,95 @@ export default function Pro() {
     </Shell>
   );
 }
-function ShopControls() {
-  const [data, setData] = useState<Catalog>();
-  const { send, busy, alert } = useSend("/api/manage");
+const tabs = {
+  commandes: "Commandes",
+  carte: "Ma carte",
+  horaires: "Horaires",
+  compte: "Mon compte",
+};
+type Tab = keyof typeof tabs;
+type Mine = Catalog & { requests: DishRequest[] };
+// Espace d'un restaurant. L'onglet actif est dans l'adresse.
+function Kitchen({ me, setMe }: { me: Me; setMe: (me: Me | null) => void }) {
+  const [data, setData] = useState<Mine>(),
+    [tab, pick] = useState<Tab>("commandes");
+  const { send, busy, warn, alert } = useSend("/api/manage");
   const load = () =>
     api(undefined, "GET", "/api/manage")
       .then(setData)
-      .catch(() => {});
+      .catch(() => warn("Données indisponibles. Rechargez la page."));
   useEffect(() => {
-    load();
+    const read = () => {
+      const name = location.hash.slice(1);
+      pick(Object.hasOwn(tabs, name) ? (name as Tab) : "commandes");
+      warn("");
+      load();
+    };
+    read();
+    addEventListener("hashchange", read);
+    return () => removeEventListener("hashchange", read);
   }, []);
-  const shop = data?.restaurants[0];
-  if (!shop) return null;
-  const toggle = async (action: string, id: string, value: boolean) => {
-    await send({ action, id, value });
-    await load();
+  const run = async (body: object) => {
+    const result = await send(body);
+    if (result) await load();
+    return result;
   };
+  const shop = data?.restaurants[0];
   return (
-    <>
-      <h2>{shop.name}</h2>
-      <button
-        role="switch"
-        aria-checked={shop.enabled}
-        className="ghost switch"
-        disabled={busy}
-        onClick={() => toggle("open", shop.id, !shop.enabled)}
-      >
-        {shop.enabled ? "Ouvert · Fermer" : "Fermé · Ouvrir aux commandes"}
-      </button>
-      <details>
-        <summary>
-          Horaires{shop.hours && " · " + shop.hours.replace("-", " à ")}
-        </summary>
-        <Hours
-          shop={shop}
-          save={async (body) => {
-            const result = await send(body);
-            if (result) await load();
-            return result;
-          }}
-        />
-      </details>
-      <details>
-        <summary>Plats disponibles</summary>
-        {data.dishes.map((d) => (
-          <p className="row" key={d.id}>
-            <span style={{ flex: 1 }}>{d.name}</span>
-            <button
-              role="switch"
-              aria-checked={d.available}
-              aria-label={d.name}
-              className="ghost switch"
-              disabled={busy}
-              onClick={() => toggle("available", d.id, !d.available)}
-            >
-              {d.available ? "Disponible" : "Épuisé"}
-            </button>
-          </p>
+    <div className="kitchen">
+      {shop && (
+        <div className="head">
+          <h2>{shop.name}</h2>
+          <button
+            role="switch"
+            aria-checked={shop.enabled}
+            className="ghost switch"
+            disabled={busy}
+            onClick={() =>
+              run({ action: "open", id: shop.id, value: !shop.enabled })
+            }
+          >
+            {shop.enabled ? "Ouvert · Fermer" : "Fermé · Ouvrir aux commandes"}
+          </button>
+        </div>
+      )}
+      <div className="tabs">
+        {Object.entries(tabs).map(([key, name]) => (
+          <a
+            key={key}
+            href={"#" + key}
+            className={tab === key ? "active" : ""}
+            aria-current={tab === key ? "page" : undefined}
+          >
+            {name}
+          </a>
         ))}
-      </details>
+      </div>
       {alert}
-    </>
+      {/* Reste active dans les autres onglets pour sonner aux commandes. */}
+      <div hidden={tab !== "commandes"}>
+        <Board me={me} />
+      </div>
+      {tab === "compte" && (
+        <>
+          <AccountBox me={me} onChange={setMe} />
+          <PasswordForm />
+        </>
+      )}
+      {shop && (
+        <fieldset disabled={busy}>
+          {tab === "carte" && (
+            <Dishes
+              shop={shop}
+              dishes={data.dishes}
+              requests={data.requests}
+              run={run}
+            />
+          )}
+          {tab === "horaires" && <Hours shop={shop} save={run} />}
+        </fieldset>
+      )}
+    </div>
   );
 }
 function beep() {

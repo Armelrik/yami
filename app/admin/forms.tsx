@@ -105,11 +105,13 @@ export function RestaurantForm({
 export function DishForm({
   value,
   restaurant,
+  request,
   run,
   done,
 }: {
-  value?: Dish;
+  value?: Omit<Dish, "available">;
   restaurant: string;
+  request?: string;
   run: Send;
   done: () => void;
 }) {
@@ -117,6 +119,7 @@ export function DishForm({
     run,
     (f) => ({
       action: "dish",
+      request,
       id: value?.id,
       restaurant,
       name: f.get("name"),

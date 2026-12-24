@@ -953,6 +953,7 @@ dialog form .cta,
 }
 .head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 0.8rem;
@@ -1070,16 +1071,19 @@ main.pro:has(.office) {
   main.pro:has(.office) + .site {
     padding-bottom: 6.5rem;
   }
-  .office article .row {
+  .office article .row,
+  .kitchen article .row {
     flex-wrap: wrap;
   }
 }
 .tabs + .head,
 .office .tabs + form,
-.office .tabs + .hours {
+.office .tabs + .hours,
+.kitchen fieldset {
   margin-top: 1.2rem;
 }
-.office h3 {
+.office h3,
+.kitchen h3 {
   margin: 1.6rem 0 0;
 }
 #plats .head h2 {
@@ -1098,4 +1102,46 @@ main.pro:has(.office) {
 }
 .alerts p {
   margin: 0.6rem 0 0;
+}
+.count {
+  background: var(--red);
+  color: white;
+  border-radius: 3rem;
+  padding: 0 0.5rem;
+  font-size: 0.85rem;
+}
+.office nav .active .count {
+  background: white;
+  color: var(--red);
+}
+.kitchen .tabs {
+  margin-bottom: 0.4rem;
+}
+@media (max-width: 900px) {
+  .office nav a {
+    position: relative;
+  }
+  .office nav .count,
+  .office nav .active .count {
+    position: absolute;
+    top: -0.4rem;
+    right: 0.6rem;
+    background: var(--red);
+    color: white;
+  }
+}
+.kitchen > .head {
+  margin-bottom: 1rem;
+}
+.kitchen > .head h2 {
+  margin-bottom: 0;
+}
+.office .head + .tabs {
+  margin-top: 0.9rem;
+}
+.office .head h2 {
+  margin-bottom: 0;
+}
+.office .head + .find {
+  margin-top: 0.9rem;
 }

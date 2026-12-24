@@ -20,13 +20,18 @@ self.addEventListener("push", (e) => {
 });
 self.addEventListener("notificationclick", (e) => {
   e.notification.close();
-  const path = e.notification.data;
+  const target = new URL(e.notification.data, self.location.origin);
   e.waitUntil(
     self.clients
       .matchAll({ type: "window", includeUncontrolled: true })
       .then((tabs) => {
-        const open = tabs.find((t) => new URL(t.url).pathname === path);
-        return open ? open.focus() : self.clients.openWindow(path);
+        const open = tabs.find(
+          (t) => new URL(t.url).pathname === target.pathname,
+        );
+        if (!open) return self.clients.openWindow(target.href);
+        return open
+          .focus()
+          .then((t) => (target.hash ? t.navigate(target.href) : t));
       }),
   );
 });

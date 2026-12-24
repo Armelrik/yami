@@ -9,6 +9,7 @@ import {
 import { useEffect, useState } from "react";
 import type { Rates } from "../../lib/commissions";
 import type { Catalog, Promo } from "../../lib/core";
+import type { DishRequest } from "../../lib/requests";
 import AccountBox, {
   PasswordForm,
   StaffLogin,
@@ -27,11 +28,13 @@ import { Promos, Reviews, type AdminReview } from "./offers";
 import History from "./orders";
 import { Options, Staff } from "./settings";
 import { ShopList, ShopPage } from "./shops";
+import Validate from "./validate";
 export type Data = Catalog & {
   staff: (Me & { id: string })[];
   promos: Promo[];
   reviews: AdminReview[];
   rates: Rates;
+  requests: DishRequest[];
 };
 // Rubriques et sous-onglets ; l'adresse #rubrique/onglet garde la position.
 const menu = {
@@ -43,7 +46,7 @@ const menu = {
   restaurants: {
     name: "Restaurants",
     icon: Store,
-    tabs: { liste: "Liste et plats", avis: "Avis" },
+    tabs: { liste: "Liste et plats", valider: "À valider", avis: "Avis" },
   },
   finances: {
     name: "Finances",
@@ -133,7 +136,8 @@ function Panel({ me, setMe }: { me: Me; setMe: (me: Me | null) => void }) {
     if (result) await load();
     return result;
   };
-  const shop = data?.restaurants.find((r) => r.id === id);
+  const shop = data?.restaurants.find((r) => r.id === id),
+    waiting = data?.requests.length;
   return (
     <div className="office">
       <nav aria-label="Administration">
@@ -146,6 +150,9 @@ function Panel({ me, setMe }: { me: Me; setMe: (me: Me | null) => void }) {
           >
             <Icon />
             {name}
+            {key === "restaurants" && !!waiting && (
+              <span className="count">{waiting}</span>
+            )}
           </a>
         ))}
       </nav>
@@ -160,6 +167,7 @@ function Panel({ me, setMe }: { me: Me; setMe: (me: Me | null) => void }) {
                 aria-current={tab === key ? "page" : undefined}
               >
                 {name}
+                {key === "valider" && !!waiting && ` (${waiting})`}
               </a>
             ))}
           </div>
@@ -193,6 +201,7 @@ function Panel({ me, setMe }: { me: Me; setMe: (me: Me | null) => void }) {
               ) : (
                 <ShopList data={data} run={run} />
               ))}
+            {tab === "valider" && <Validate data={data} run={run} />}
             {tab === "avis" && <Reviews reviews={data.reviews} run={run} />}
             {tab === "commissions" && (
               <Commissions

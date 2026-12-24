@@ -36,6 +36,8 @@ Notifications (lib/push.ts) : le personnel les active par appareil dans /pro ou 
 
 Soldes (lib/settlements.ts) : l’administrateur enregistre les remises d’espèces des livreurs et les versements aux restaurants. Le solde couvre toutes les commandes livrées ; un montant supérieur au solde est refusé et une erreur s’annule sans s’effacer.
 
+Carte des restaurants (lib/requests.ts) : dans /pro, un restaurant propose ses plats et ses modifications ; rien n’est publié avant la validation dans /admin, et un refus porte un motif. La disponibilité et les horaires restent immédiats. Chaque nouvel envoi change d’identifiant : l’administrateur valide exactement la version affichée.
+
 ## Données
 
 Sans DATABASE_URL, le serveur utilise SQLite dans .data. Les photos sont réduites par le navigateur et stockées en base. Les coordonnées sont effacées 90 jours après la commande et les devis abandonnés après un jour ; ce nettoyage s’exécute à chaque commande confirmée.

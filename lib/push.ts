@@ -118,6 +118,30 @@ export async function testDevice(
     send,
   );
 }
+// Demandes de plats : les administrateurs, ou la cuisine du restaurant.
+export async function tellShop(
+  restaurant: string,
+  to: "admin" | "kitchen",
+  body: string,
+  send?: Deliver,
+) {
+  const devices = await query(
+    `SELECT p.endpoint,p.keys FROM push_devices p JOIN accounts a ON a.id=p.account_id
+     LEFT JOIN staff_access s ON s.account_id=a.id
+     WHERE a.role=$1 AND ($1='admin' OR s.restaurant_id=$2)`,
+    [to, restaurant],
+  );
+  return deliver(
+    devices,
+    {
+      title: to === "admin" ? "Plats à valider" : "Votre carte",
+      body,
+      tag: "carte-" + restaurant,
+      url: to === "admin" ? "/admin#restaurants/valider" : "/pro#carte",
+    },
+    send,
+  );
+}
 type Found = { order: TrackedOrder; restaurant: string; courier?: string };
 // Prévient ceux qui doivent agir, sauf l'auteur du changement. Ni nom, ni
 // téléphone, ni repère du client : le message s'affiche écran verrouillé.
@@ -156,11 +180,11 @@ export async function announce(
     deliver(list, { title, body, tag: order.id, url }, send);
   const [a, b] = await Promise.all([
     to(
-      "/admin",
+      "/admin#commandes",
       devices.filter((d) => d.role === "admin"),
     ),
     to(
-      "/pro",
+      "/pro#commandes",
       devices.filter((d) => d.role !== "admin"),
     ),
   ]);

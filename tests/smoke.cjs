@@ -39,10 +39,19 @@ const PASSWORD = "motdepasse-test";
       await p.getByLabel("Numéro de téléphone").fill(phone);
       await p.getByLabel("Mot de passe", { exact: true }).fill(password);
       await p.tap("Se connecter");
-      await p.getByText("Se déconnecter").waitFor();
+      await p.getByText("Commandes à traiter").waitFor();
       return p;
     };
+    const fits = async (where, p = admin) => {
+      if (
+        await p.evaluate(
+          () => document.documentElement.scrollWidth > innerWidth,
+        )
+      )
+        throw Error("Débordement sur mobile : " + where);
+    };
     const closed = await open("/");
+    await fits("accueil", closed);
     await closed.getByText(/restaurants sont fermés/).waitFor();
     const admin = await open("/admin#installation=test", 1280);
     await admin.getByLabel("Numéro de téléphone").fill("70000000");
@@ -180,12 +189,68 @@ const PASSWORD = "motdepasse-test";
     });
     await kitchen.tap("Désactiver");
     await kitchen.getByText("Activer les notifications").waitFor();
+    // Le restaurant propose un plat : rien n'est public avant la validation.
+    const propose = (body) =>
+      kitchen.evaluate(
+        (b) =>
+          fetch("/api/manage", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(b),
+          }).then((r) => r.status),
+        body,
+      );
+    const plate = { action: "dish", name: "X", price: 1, category: 1 };
+    if ((await propose({ ...plate, id: "0" })) !== 403)
+      throw Error("Plat d’un autre restaurant modifiable");
+    for (const body of [
+      { action: "decide", id: "x", value: true },
+      { action: "restaurant", name: "X" },
+      { action: "archive", kind: "dish", id: "1" },
+    ])
+      if ((await propose(body)) !== 403)
+        throw Error("Action réservée à l’administrateur : " + body.action);
+    await kitchen.getByRole("link", { name: "Ma carte" }).click();
+    await kitchen.tap("Ajouter un plat");
+    await kitchen.getByLabel("Nom du plat").fill("Soupe de test");
+    await kitchen.getByLabel("Prix").fill("1200");
+    await kitchen.getByLabel("Photo").setInputFiles("public/2.webp");
+    await kitchen.tap("Enregistrer");
+    await kitchen.getByText("En attente", { exact: true }).waitFor();
+    await kitchen.tap("Modifier Poulet bicyclette");
+    await kitchen.getByLabel("Prix").fill("4500");
+    await kitchen.tap("Enregistrer");
+    await kitchen.getByText("Demande en cours").waitFor();
+    await fits("carte du restaurant", kitchen);
+    await kitchen.shot("macarte");
+    const visitor = await open("/restaurant/1");
+    if (await visitor.getByText("Soupe de test").count())
+      throw Error("Plat publié sans validation");
+    await visitor.getByText("4 000 F CFA").waitFor();
+    await admin.go("Restaurants", "Avis");
+    await admin.getByRole("link", { name: "À valider (2)" }).click();
+    await admin.getByText("→ 4 500 F CFA").waitFor();
+    await admin.shot("valider");
+    await admin.tap("Valider Soupe de test");
+    await admin.getByRole("link", { name: "À valider (1)" }).waitFor();
+    await admin.getByText("Refuser", { exact: true }).click();
+    await admin.getByLabel("Motif").fill("Prix à revoir");
+    await admin.tap("Refuser ce plat");
+    await admin.getByText("Aucune demande en attente.").waitFor();
+    await visitor.reload({ waitUntil: "networkidle" });
+    await visitor.getByText("Soupe de test").first().waitFor();
+    await visitor.getByText("4 000 F CFA").waitFor();
+    await kitchen.reload({ waitUntil: "networkidle" });
+    await kitchen.getByText("Motif : Prix à revoir").waitFor();
+    await kitchen.shot("refus");
+    await kitchen.tap("Supprimer");
+    await kitchen.getByText("Demandes envoyées").waitFor({ state: "detached" });
     await kitchen.getByText("Fermé · Ouvrir aux commandes").click();
     await kitchen.getByText("Ouvert · Fermer").waitFor();
     // Une plage qui s'ouvre dans deux heures coupe les commandes, puis on la retire.
     const at = (h) =>
       new Date(Date.now() + h * 3600000).toISOString().slice(11, 16);
-    await kitchen.getByText("Horaires", { exact: true }).click();
+    await kitchen.getByRole("link", { name: "Horaires" }).click();
     await kitchen.getByLabel("Ouvre à").fill(at(2));
     await kitchen.getByLabel("Ferme à").fill(at(4));
     await kitchen.tap("Enregistrer les horaires");
@@ -210,6 +275,7 @@ const PASSWORD = "motdepasse-test";
     if (refused !== 409) throw Error("Serveur : commande hors horaires");
     await kitchen.tap("Sans horaires");
     await kitchen.getByText("Horaires supprimés.").waitFor();
+    await kitchen.getByRole("link", { name: "Commandes" }).click();
     for (const width of [1536, 390]) {
       const client = await open("/", width);
       // Accueil : trois catégories de trois plats au plus.
@@ -372,14 +438,6 @@ const PASSWORD = "motdepasse-test";
     await expect(10, "dix restaurants en page 1");
     await admin.shot("pages");
     await admin.setViewportSize({ width: 390, height: 900 });
-    const fits = async (where) => {
-      if (
-        await admin.evaluate(
-          () => document.documentElement.scrollWidth > innerWidth,
-        )
-      )
-        throw Error("Débordement sur mobile : " + where);
-    };
     await fits("restaurants");
     await admin.shot("pages390");
     await admin.goto(BASE + "/admin#restaurants/liste/1", {
@@ -391,6 +449,8 @@ const PASSWORD = "motdepasse-test";
       "commandes/encours",
       "commandes/historique",
       "restaurants/avis",
+      "restaurants/valider",
+      "restaurants/liste/6",
       "restaurants/liste/1/horaires",
       "restaurants/liste/1/fiche",
       "finances/comptes",

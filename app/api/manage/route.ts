@@ -1,3 +1,4 @@
+import { after } from "next/server";
 import {
   archive,
   getCatalog,
@@ -12,7 +13,9 @@ import {
 import { createPromo, listPromos, setPromo } from "../../../lib/promos";
 import { allReviews, hideReview } from "../../../lib/reviews";
 import { getRates, isRate, saveRates } from "../../../lib/commissions";
-import { grant, listStaff, revoke } from "../../../lib/accounts";
+import { decide, listRequests, propose, withdraw } from "../../../lib/requests";
+import { tellShop } from "../../../lib/push";
+import { grant, listStaff, revoke, underLimit } from "../../../lib/accounts";
 import { can } from "../../../lib/access";
 import {
   categories,
@@ -36,14 +39,15 @@ export async function GET() {
   const catalog = await getCatalog();
   const headers = { "Cache-Control": "private, no-store" };
   if (can(me, "admin")) {
-    const [staff, promos, reviews, rates] = await Promise.all([
+    const [staff, promos, reviews, rates, requests] = await Promise.all([
       listStaff(),
       listPromos(),
       allReviews(),
       getRates(),
+      listRequests(),
     ]);
     return Response.json(
-      { ...catalog, staff, promos, reviews, rates },
+      { ...catalog, staff, promos, reviews, rates, requests },
       { headers },
     );
   }
@@ -52,10 +56,15 @@ export async function GET() {
       ...catalog,
       restaurants: catalog.restaurants.filter((r) => r.id === me.restaurant),
       dishes: catalog.dishes.filter((d) => d.restaurant === me.restaurant),
+      requests: await listRequests(me.restaurant!),
     },
     { headers },
   );
 }
+const tell = (...args: Parameters<typeof tellShop>) =>
+  after(() =>
+    tellShop(...args).catch(() => console.error("Notifications indisponibles")),
+  );
 export async function POST(req: Request) {
   if (!req.headers.get("content-type")?.startsWith("application/json"))
     return new Response(null, { status: 415 });
@@ -94,7 +103,19 @@ export async function POST(req: Request) {
     await setHours(shop.id, hours);
     return ok;
   }
-  if (!can(me, "admin")) return new Response(null, { status: 403 });
+  // La cuisine propose des plats pour son seul restaurant, jamais directement.
+  const own = me.role === "kitchen" ? me.restaurant : null;
+  if (own && input.action === "withdraw" && typeof input.id === "string") {
+    await withdraw(input.id, own);
+    return ok;
+  }
+  if (own && input.action === "dish") {
+    if (dish && dish.restaurant !== own)
+      return new Response(null, { status: 403 });
+    if (!(await underLimit("carte:" + me.id, 200, 60)))
+      return fail(429, "Trop de demandes. Réessayez dans une heure.");
+    input.restaurant = own;
+  } else if (!can(me, "admin")) return new Response(null, { status: 403 });
   const name = text(input.name, 80);
   const description = text(input.description, 300) ?? "";
   let image: string | undefined;
@@ -134,6 +155,39 @@ export async function POST(req: Request) {
       });
       return ok;
     case "dish":
+      if (own) {
+        if (
+          dish &&
+          !image &&
+          !input.request &&
+          name === dish.name &&
+          price === dish.price &&
+          input.category === dish.category &&
+          description === dish.description
+        )
+          return fail(400, "Aucun changement à envoyer.");
+        const waiting = (await listRequests(own)).some((q) => !q.refused);
+        const sent = await propose({
+          restaurant: own,
+          dish: dish?.id ?? "",
+          replaces: typeof input.request === "string" ? input.request : "",
+          name: name!,
+          price: price!,
+          category: input.category,
+          description,
+          image,
+        });
+        if (!sent)
+          return fail(409, "Trop de demandes en attente : 100 au maximum.");
+        // Une seule alerte par série de plats envoyés.
+        if (!waiting)
+          tell(
+            own,
+            "admin",
+            restaurants.find((r) => r.id === own)!.name + " a envoyé des plats",
+          );
+        return ok;
+      }
       await saveDish({
         id: dish?.id,
         name: name!,
@@ -144,6 +198,19 @@ export async function POST(req: Request) {
         image,
       });
       return ok;
+    case "decide": {
+      if (typeof input.id !== "string" || typeof input.value !== "boolean")
+        return fail(400, "Demande invalide.");
+      const note = text(input.note, 200) ?? "";
+      if (!input.value && !note)
+        return fail(400, "Indiquez le motif, en 200 caractères au maximum.");
+      const restaurant = await decide(input.id, input.value, note);
+      if (!restaurant)
+        return fail(409, "Cette demande a changé. Rechargez la page.");
+      if (!(await listRequests(restaurant)).some((q) => !q.refused))
+        tell(restaurant, "kitchen", "Yami a traité vos demandes de plats.");
+      return ok;
+    }
     case "archive":
       if (!shop && !dish) return fail(404, "Élément introuvable.");
       if (input.kind !== "dish" && input.kind !== "restaurant")
