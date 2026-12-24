@@ -1308,3 +1308,6 @@ dialog .notice {
   text-align: left;
   padding: 0.3rem 1.5rem 0.3rem 0;
 }
+.kitchen h3 + .tabs {
+  margin-top: 0.8rem;
+}

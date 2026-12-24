@@ -546,6 +546,26 @@ const PASSWORD = "motdepasse-test";
     await holder.getByLabel("Montant").fill("4000");
     await holder.getByRole("button", { name: "Enregistrer" }).click();
     await admin.getByText("remis 4 000 F CFA").waitFor();
+    // Le restaurant voit ses ventes et sa commission, pas le reste des comptes.
+    await kitchen.getByRole("link", { name: "Mes chiffres" }).click();
+    await kitchen
+      .getByText("−376 F CFA")
+      .or(kitchen.getByText("-376 F CFA"))
+      .waitFor();
+    await kitchen.getByText("12,5 %").waitFor();
+    await kitchen.getByText("2 624 F CFA").first().waitFor();
+    await fits("chiffres du restaurant", kitchen);
+    await kitchen.shot("chiffres");
+    for (const view of ["", "stats"]) {
+      const status = await kitchen.evaluate(
+        (v) =>
+          fetch(`/api/report?du=2026-01-01&au=2026-01-02&vue=${v}`).then(
+            (r) => r.status,
+          ),
+        view,
+      );
+      if (status !== 403) throw Error("Comptes de Yami ouverts au restaurant");
+    }
     if (await holder.getByLabel("Montant").isVisible())
       throw Error("Formulaire de remise resté ouvert");
     await admin.getByText("300 F CFA", { exact: true }).first().waitFor();

@@ -11,17 +11,21 @@ export type Stats = {
 };
 // Commandes passées entre deux jours inclus. Les refusées et annulées sont
 // seulement comptées : elles n'entrent ni dans les plats ni dans les heures.
-export async function stats(from: number, to: number): Promise<Stats> {
-  const span = [from, to + DAY];
+export async function stats(
+  from: number,
+  to: number,
+  shop = "",
+): Promise<Stats> {
+  const span = [from, to + DAY, shop];
   const [rows, steps, names] = await Promise.all([
     query(
       `SELECT o.id,o.payload,o.confirmed,o.restaurant,r.name FROM orders o JOIN restaurants r ON r.id=o.restaurant
-       WHERE o.confirmed>=$1 AND o.confirmed<$2`,
+       WHERE o.confirmed>=$1 AND o.confirmed<$2 AND ($3='' OR o.restaurant=$3)`,
       span,
     ),
     query(
       `SELECT e.order_id,e.status,e.at FROM order_events e JOIN orders o ON o.id=e.order_id
-       WHERE o.confirmed>=$1 AND o.confirmed<$2`,
+       WHERE o.confirmed>=$1 AND o.confirmed<$2 AND ($3='' OR o.restaurant=$3)`,
       span,
     ),
     query("SELECT id,name FROM dishes"),

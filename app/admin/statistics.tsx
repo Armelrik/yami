@@ -18,7 +18,7 @@ export default function Statistics() {
     </>
   );
 }
-function Figures({ data }: { data: Stats }) {
+export function Figures({ data, own }: { data: Stats; own?: boolean }) {
   const { shown, pager } = usePages(data.dishes, "Pages de plats vendus");
   return (
     <>
@@ -28,7 +28,7 @@ function Figures({ data }: { data: Stats }) {
           <span>{data.lost}</span>
         </div>
         <div>
-          Commandes
+          Commandes passées
           <span>{data.orders}</span>
         </div>
       </div>
@@ -42,7 +42,8 @@ function Figures({ data }: { data: Stats }) {
               <div className="row">
                 <div>
                   <strong>{d.name}</strong>
-                  {d.restaurant} · {money(d.sum)}
+                  {!own && d.restaurant + " · "}
+                  {money(d.sum)}
                 </div>
                 <strong>{d.count}</strong>
               </div>
@@ -51,11 +52,11 @@ function Figures({ data }: { data: Stats }) {
           {pager}
         </>
       )}
-      {data.shops.length > 0 && <Kitchens shops={data.shops} />}
+      {data.shops.length > 0 && <Kitchens shops={data.shops} own={own} />}
     </>
   );
 }
-function Kitchens({ shops }: { shops: Stats["shops"] }) {
+function Kitchens({ shops, own }: { shops: Stats["shops"]; own?: boolean }) {
   const { shown, pager } = usePages(shops, "Pages de restaurants");
   return (
     <>
@@ -72,7 +73,10 @@ function Kitchens({ shops }: { shops: Stats["shops"] }) {
         </article>
       ))}
       {pager}
-      <p>De l’acceptation à « Marquer prête », du plus long au plus court.</p>
+      <p>
+        De l’acceptation à « Marquer prête »
+        {!own && ", du plus long au plus court"}.
+      </p>
     </>
   );
 }

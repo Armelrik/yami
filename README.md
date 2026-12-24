@@ -30,7 +30,7 @@ Avis (lib/reviews.ts) : une note par commande livrée, publiée sans nom. L’ad
 
 Comptes (lib/reports.ts) : l’administrateur voit par période les espèces encaissées par livreur et le montant à verser à chaque restaurant (prix des plats moins la commission ; Yami prend les réductions à sa charge), à la date de livraison (heure de Ouagadougou, UTC).
 
-Commissions (lib/commissions.ts) : un taux général et, au besoin, un taux par restaurant, réglés dans /admin. Le montant est figé dans orders.commission à la commande ; les commandes antérieures à cette colonne comptent pour zéro. Les taux ne sont envoyés qu’à l’administrateur.
+Commissions (lib/commissions.ts) : un taux général et, au besoin, un taux par restaurant, réglés dans /admin. Le montant est figé dans orders.commission à la commande ; les commandes antérieures à cette colonne comptent pour zéro. Les taux ne sont envoyés qu’à l’administrateur ; chaque restaurant voit le sien, avec ses ventes et ses versements, dans « Mes chiffres » (lib/earnings.ts).
 
 Notifications (lib/push.ts) : le personnel les active par appareil dans /pro ou /admin (Web Push, sans prestataire). Nouvelle commande : le restaurant et l’administrateur ; commande prête : les livreurs ; refus ou annulation : les personnes concernées. Les messages ne contiennent aucune coordonnée du client. Les clés d’envoi sont créées au premier usage (settings, ligne 3) ; les effacer oblige chacun à réactiver. Un client peut suivre sa commande de la même façon depuis « Mes commandes » (table client_devices). Sur iPhone, Yami doit d’abord être ajouté à l’écran d’accueil.
 

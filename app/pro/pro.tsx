@@ -24,6 +24,7 @@ import type { DishRequest } from "../../lib/requests";
 import Dishes from "../admin/dishes";
 import Hours from "../hours";
 import { usePages } from "../admin/pager";
+import Mine from "./earnings";
 import Alerts from "../alerts";
 import Shell from "../shell";
 export default function Pro() {
@@ -63,13 +64,14 @@ const tabs = {
   commandes: "Commandes",
   carte: "Ma carte",
   horaires: "Horaires",
+  chiffres: "Mes chiffres",
   compte: "Mon compte",
 };
 type Tab = keyof typeof tabs;
-type Mine = Catalog & { requests: DishRequest[] };
+type Data = Catalog & { requests: DishRequest[] };
 // Espace d'un restaurant. L'onglet actif est dans l'adresse.
 function Kitchen({ me, setMe }: { me: Me; setMe: (me: Me | null) => void }) {
-  const [data, setData] = useState<Mine>(),
+  const [data, setData] = useState<Data>(),
     [tab, pick] = useState<Tab>("commandes");
   const { send, busy, warn, alert } = useSend("/api/manage");
   const load = () =>
@@ -128,6 +130,7 @@ function Kitchen({ me, setMe }: { me: Me; setMe: (me: Me | null) => void }) {
       <div hidden={tab !== "commandes"}>
         <Board me={me} />
       </div>
+      {tab === "chiffres" && <Mine />}
       {tab === "compte" && (
         <>
           <AccountBox me={me} onChange={setMe} />
