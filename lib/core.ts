@@ -1,4 +1,5 @@
 import type { OrderEvent } from "./flow";
+import { dishOf, readKey, type Group } from "./options";
 export const categories = [
   "Tout",
   "Riz",
@@ -33,6 +34,7 @@ export type Dish = {
   category: number;
   image: string;
   description: string;
+  options: Group[];
   available: boolean;
 };
 export type Settings = {
@@ -67,6 +69,7 @@ export type Catalog = {
   dishes: Dish[];
   settings: Settings;
 };
+// Quantité par plat et par choix ; voir cartKey.
 export type Cart = Record<string, number>;
 const clock = /^([01]\d|2[0-3]):[0-5]\d$/;
 export function parseHours(input: unknown) {
@@ -146,12 +149,17 @@ export const promoLabel = ({ kind, value }: Promo) =>
 export const ratingLabel = ({ rating, reviews }: Restaurant) =>
   `★ ${rating.toLocaleString("fr-FR", { maximumFractionDigits: 1 })} (${reviews} avis)`;
 export function quote(cart: Cart, catalog: Catalog, benefits: Benefit[] = []) {
-  const lines = Object.entries(cart).map(([id, count]) => {
-    const dish = catalog.dishes.find((d) => d.id === id);
-    if (!dish?.available) throw Error("Plat indisponible");
+  const entries = Object.entries(cart);
+  if (entries.length > 50) throw Error("Panier trop long");
+  const lines = entries.map(([id, count]) => {
+    const dish = catalog.dishes.find((d) => d.id === dishOf(id));
+    const chosen = dish?.available && readKey(dish, id);
+    if (!chosen) throw Error("Plat indisponible");
     if (!Number.isInteger(count) || count < 1 || count > 20)
       throw Error("Quantité invalide");
-    const { name, price, image, restaurant, category } = dish;
+    const { image, restaurant, category } = dish,
+      { price, names } = chosen;
+    const name = [dish.name, names.join(", ")].filter(Boolean).join(" · ");
     return { id, name, price, image, category, restaurant, count };
   });
   if (new Set(lines.map((l) => l.restaurant)).size > 1)

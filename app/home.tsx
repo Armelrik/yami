@@ -38,6 +38,8 @@ import { current, isActive, labels, nextMoves } from "../lib/flow";
 import { api, reason, usePolling } from "./client";
 import AccountBox, { useAccount } from "./account";
 import { Follow } from "./alerts";
+import { dishOf, startPrice } from "../lib/options";
+import DishOrder from "./dish";
 import Picture from "./picture";
 import { ReviewForm, ReviewList, Stars } from "./reviews";
 import Timeline from "./timeline";
@@ -66,6 +68,7 @@ export default function Home({
     [count, expand] = useState(PER_VIEW),
     [panel, show] = useState(""),
     [selected, select] = useState(""),
+    [pending, hold] = useState(""),
     [address, locate] = useState(["", ""]),
     [contact, identify] = useState(["", ""]),
     [orders, list] = useState<TrackedOrder[]>([]),
@@ -154,8 +157,12 @@ export default function Home({
     document.getElementById("plats")?.scrollIntoView({ behavior: "smooth" });
   }
   function change(id: string, delta: number) {
-    if (shop && dishes.find((d) => d.id === id)?.restaurant !== shop.id) {
-      select(id);
+    if (
+      shop &&
+      dishes.find((d) => d.id === dishOf(id))?.restaurant !== shop.id
+    ) {
+      select(dishOf(id));
+      hold(id);
       show("Changer de restaurant ?");
       return;
     }
@@ -242,7 +249,10 @@ export default function Home({
           {page ? categories[d.category] : nameOf(d.restaurant)}
           {!isOpen(d.restaurant) ? " · Fermé" : !d.available && " · Épuisé"}
         </small>
-        <b>{money(d.price)}</b>
+        <b>
+          {startPrice(d).varies && "Dès "}
+          {money(startPrice(d).price)}
+        </b>
       </button>
       <button
         className="heart"
@@ -262,7 +272,11 @@ export default function Home({
         className="plus"
         aria-label={"Ajouter " + d.name}
         disabled={!d.available || !isOpen(d.restaurant)}
-        onClick={() => change(d.id, 1)}
+        onClick={() => {
+          if (!d.options.length) return change(d.id, 1);
+          select(d.id);
+          show("Détail du plat");
+        }}
       >
         <Plus />
       </button>
@@ -628,17 +642,12 @@ export default function Home({
               {settings.eta && " · " + settings.eta}
             </p>
             <p>Allergènes non renseignés : appelez-nous en cas de doute.</p>
-            <button
-              className="cta"
-              disabled={!dish.available || !isOpen(dish.restaurant)}
-              onClick={() => change(dish.id, 1)}
-            >
-              {!isOpen(dish.restaurant)
-                ? "Restaurant fermé"
-                : dish.available
-                  ? "Ajouter · " + money(dish.price)
-                  : "Épuisé"}
-            </button>
+            <DishOrder
+              key={dish.id}
+              dish={dish}
+              open={!!isOpen(dish.restaurant)}
+              add={(key) => change(key, 1)}
+            />
           </>
         )}
         {panel === "Changer de restaurant ?" && dish && (
@@ -649,7 +658,7 @@ export default function Home({
             <button
               className="cta"
               onClick={() => {
-                setCart({ [dish.id]: 1 });
+                setCart({ [pending]: 1 });
                 show("");
               }}
             >

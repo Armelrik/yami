@@ -89,6 +89,8 @@ CREATE TABLE IF NOT EXISTS settlements(
  note text NOT NULL, author text NOT NULL, cancelled integer NOT NULL DEFAULT 0, created bigint NOT NULL
 );
 ALTER TABLE dishes ADD COLUMN IF NOT EXISTS description text;
+ALTER TABLE dishes ADD COLUMN IF NOT EXISTS options text;
+ALTER TABLE dish_requests ADD COLUMN IF NOT EXISTS options text;
 INSERT INTO restaurants(id,name,image,created) VALUES
  ('0','Chez Awa','/6.webp',0),('1','Le Maquis','/7.webp',1),('2','Chez Fati','/8.webp',2)
 ON CONFLICT DO NOTHING;
@@ -155,3 +157,8 @@ UPDATE dishes SET image='/plat-'||id||'.webp' WHERE image='' AND (id,name) IN (V
  ('22','Frites'),('23','Omelette et pain'),('24','Bouillie de petit mil'),('25','Galettes de mil'),
  ('26','Dégué'),('27','Salade de fruits'),('28','Jus de gingembre'),('29','Jus de tamarin'),
  ('30','Pizza margherita'),('31','Pizza poulet braisé'),('32','Pizza végétarienne'),('33','Pizza thon'));
+-- Choix des exemples, posés seulement si le plat n’en a jamais eu.
+UPDATE dishes SET options='[{"name":"Taille","kind":"one","choices":[{"name":"Moyenne","price":0},{"name":"Grande","price":1500}]},{"name":"Suppléments","kind":"many","choices":[{"name":"Fromage","price":500},{"name":"Olives","price":300},{"name":"Piment","price":0}]}]' WHERE options IS NULL AND (id,name) IN (VALUES ('30','Pizza margherita'),('31','Pizza poulet braisé'),('32','Pizza végétarienne'),('33','Pizza thon'));
+UPDATE dishes SET options='[{"name":"Accompagnement","kind":"one","choices":[{"name":"Attiéké","price":0},{"name":"Riz blanc","price":0},{"name":"Alloco","price":500}]},{"name":"Suppléments","kind":"many","choices":[{"name":"Sauce pimentée","price":0},{"name":"Portion d’oignons","price":200}]}]' WHERE options IS NULL AND (id,name) IN (VALUES ('12','Poulet braisé entier'),('13','Carpe braisée'),('15','Mouton au four'));
+UPDATE dishes SET options='[{"name":"Suppléments","kind":"many","choices":[{"name":"Fromage","price":300},{"name":"Œuf","price":200},{"name":"Frites","price":700}]}]' WHERE options IS NULL AND (id,name) IN (VALUES ('18','Burger bœuf classique'),('19','Burger poulet croustillant'));
+UPDATE dishes SET options='[{"name":"Suppléments","kind":"many","choices":[{"name":"Attiéké","price":500},{"name":"Alloco","price":700},{"name":"Piment","price":0}]}]' WHERE options IS NULL AND (id,name) IN (VALUES ('1','Poulet bicyclette'));

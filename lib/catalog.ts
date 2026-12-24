@@ -47,6 +47,7 @@ export async function getCatalog(): Promise<Catalog> {
       category: Number(d.category),
       image: String(d.image),
       description: String(d.description ?? ""),
+      options: JSON.parse(String(d.options ?? "[]")),
       available: Number(d.available) === 1,
     })),
     settings,
@@ -76,15 +77,16 @@ export async function saveRestaurant(
     );
 }
 export async function saveDish(
-  d: Omit<Dish, "id" | "image" | "available"> & {
+  d: Omit<Dish, "id" | "image" | "options" | "available"> & {
     id?: string;
     newId?: string;
     image?: string;
+    options?: Dish["options"];
   },
 ) {
   if (d.id)
     await query(
-      "UPDATE dishes SET name=$1,price=$2,category=$3,restaurant=$4,description=$5,image=coalesce($6,image) WHERE id=$7",
+      "UPDATE dishes SET name=$1,price=$2,category=$3,restaurant=$4,description=$5,image=coalesce($6,image),options=coalesce($7,options) WHERE id=$8",
       [
         d.name,
         d.price,
@@ -92,12 +94,13 @@ export async function saveDish(
         d.restaurant,
         d.description,
         d.image ?? null,
+        d.options ? JSON.stringify(d.options) : null,
         d.id,
       ],
     );
   else
     await query(
-      "INSERT INTO dishes(id,name,price,category,restaurant,description,image,created) VALUES($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT DO NOTHING",
+      "INSERT INTO dishes(id,name,price,category,restaurant,description,image,created,options) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT DO NOTHING",
       [
         d.newId ?? randomUUID(),
         d.name,
@@ -107,6 +110,7 @@ export async function saveDish(
         d.description,
         d.image ?? "",
         Date.now(),
+        JSON.stringify(d.options ?? []),
       ],
     );
 }

@@ -1,6 +1,8 @@
 "use client";
 import { useState, type FormEvent } from "react";
 import { categories, type Dish, type Restaurant } from "../../lib/core";
+import type { Group } from "../../lib/options";
+import Options from "./options";
 export type Send = (body: object) => Promise<any>;
 // Réduit la photo dans le navigateur avant l'envoi.
 async function shrink(file: FormDataEntryValue | null) {
@@ -115,6 +117,7 @@ export function DishForm({
   run: Send;
   done: () => void;
 }) {
+  const [options, choose] = useState<Group[]>(value?.options ?? []);
   const { submit, alert } = useItemForm(
     run,
     (f) => ({
@@ -126,6 +129,7 @@ export function DishForm({
       price: Number(f.get("price")),
       category: Number(f.get("category")),
       description: f.get("description"),
+      options,
     }),
     done,
   );
@@ -163,6 +167,8 @@ export function DishForm({
       </select>
       <Description value={value?.description} />
       <Photo />
+      Tailles et suppléments
+      <Options value={options} change={choose} />
       <button className="cta">Enregistrer</button>
       {alert}
     </form>

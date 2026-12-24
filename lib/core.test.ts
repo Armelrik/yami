@@ -24,6 +24,7 @@ const dish = (
   category: 1,
   image: "",
   description: "",
+  options: [],
 });
 const catalog: Catalog = {
   restaurants: [],

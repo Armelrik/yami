@@ -6,7 +6,14 @@ import { query } from "./db";
 // validation. dish vaut "" pour un nouveau plat, image "" pour une photo inchangée.
 export type DishRequest = Pick<
   Dish,
-  "id" | "restaurant" | "name" | "price" | "category" | "image" | "description"
+  | "id"
+  | "restaurant"
+  | "name"
+  | "price"
+  | "category"
+  | "image"
+  | "description"
+  | "options"
 > & { dish: string; refused: boolean; note: string };
 type Row = Record<string, unknown>;
 const toRequest = (r: Row): DishRequest => ({
@@ -18,6 +25,7 @@ const toRequest = (r: Row): DishRequest => ({
   category: Number(r.category),
   image: String(r.image),
   description: String(r.description),
+  options: JSON.parse(String(r.options ?? "[]")),
   refused: Number(r.refused) === 1,
   note: String(r.note),
 });
@@ -36,7 +44,8 @@ const dropImage = (url: string) =>
 // Chaque envoi reçoit un nouvel identifiant : l'administrateur valide toujours
 // exactement la version qu'il a sous les yeux.
 export async function propose(
-  r: Omit<DishRequest, "id" | "refused" | "note" | "image"> & {
+  r: Omit<DishRequest, "id" | "refused" | "note" | "image" | "options"> & {
+    options?: DishRequest["options"];
     image?: string;
     replaces?: string;
   },
@@ -48,7 +57,7 @@ export async function propose(
   if (mine.length - old.length >= MAX) return false;
   const kept = r.image ?? old.find((q) => q.image)?.image ?? "";
   await query(
-    "INSERT INTO dish_requests(id,restaurant,dish,name,price,category,image,description,created) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)",
+    "INSERT INTO dish_requests(id,restaurant,dish,name,price,category,image,description,created,options) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)",
     [
       randomUUID(),
       r.restaurant,
@@ -59,6 +68,7 @@ export async function propose(
       kept,
       r.description,
       Date.now(),
+      JSON.stringify(r.options ?? []),
     ],
   );
   for (const q of old) {
@@ -88,6 +98,7 @@ export async function decide(id: string, approve: boolean, note = "") {
       category: found.category,
       restaurant: found.restaurant,
       description: found.description,
+      options: found.options,
       image: found.image || undefined,
     });
     await query("DELETE FROM dish_requests WHERE id=$1", [id]);

@@ -99,6 +99,39 @@ const PASSWORD = "motdepasse-test";
       .first()
       .waitFor();
     await trial.shot("demo", false);
+    const pizza = await open("/restaurant/7");
+    await pizza.tap("Ajouter Pizza margherita");
+    const choose = pizza.getByRole("dialog");
+    await choose.getByText("Ajouter · 3 500 F CFA").waitFor();
+    await choose.getByLabel("Grande").check();
+    await choose.getByLabel("Olives").check();
+    await pizza.shot("options", false);
+    await choose.getByText("Ajouter · 5 300 F CFA").click();
+    await pizza.tap("Panier");
+    await choose.getByText("Pizza margherita · Grande, Olives").waitFor();
+    await choose.getByRole("button", { name: "Augmenter" }).click();
+    await choose.getByText("10 600 F CFA").first().waitFor();
+    await pizza.reload({ waitUntil: "networkidle" });
+    await pizza.tap("Panier (2)");
+    await choose.getByText("Pizza margherita · Grande, Olives").waitFor();
+    // Le serveur refuse un choix obligatoire absent ou inventé.
+    for (const key of ["30", "30|Taille=Offerte"]) {
+      const status = await pizza.evaluate(
+        (k) =>
+          fetch("/api/orders", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              cart: { [k]: 1 },
+              customer: "Test",
+              phone: "70000007",
+              address: "Koulouba · Portail",
+            }),
+          }).then((x) => x.status),
+        key,
+      );
+      if (status !== 409) throw Error("Choix accepté à tort : " + key);
+    }
     await admin.tap("Fermer la démo");
     await admin.getByRole("button", { name: "Ouvrir la démo" }).waitFor();
     await admin.getByRole("link", { name: /Indiquer un contact/ }).click();
@@ -161,6 +194,10 @@ const PASSWORD = "motdepasse-test";
     await form.getByLabel("Nom du plat").fill("Brochettes de test");
     await form.getByLabel("Prix").fill("1500");
     await form.getByLabel("Description").fill("Trois brochettes.");
+    await form.getByText("Ajouter une taille ou un supplément").click();
+    await form.getByLabel("Titre du choix 1").fill("Préférences");
+    await form.getByLabel("Type du choix 1").selectOption("many");
+    await form.getByLabel("Choix 1, proposition 1").fill("Sans oignons");
     await form.getByLabel("Photo").setInputFiles("public/2.webp");
     await form.getByText("Enregistrer").click();
     const added = admin
@@ -237,6 +274,14 @@ const PASSWORD = "motdepasse-test";
     await kitchen.tap("Ajouter un plat");
     await kitchen.getByLabel("Nom du plat").fill("Soupe de test");
     await kitchen.getByLabel("Prix").fill("1200");
+    await kitchen.tap("Ajouter une taille ou un supplément");
+    await kitchen.getByLabel("Titre du choix 1").fill("Accompagnement");
+    await kitchen.getByLabel("Choix 1, proposition 1").fill("Pain");
+    await kitchen.tap("Ajouter une proposition");
+    await kitchen.getByLabel("Choix 1, proposition 2").fill("Riz");
+    await kitchen.getByLabel("Choix 1, supplément 2 en F CFA").fill("300");
+    await fits("choix d’un plat", kitchen);
+    await kitchen.shot("choix");
     await kitchen.getByLabel("Photo").setInputFiles("public/2.webp");
     await kitchen.tap("Enregistrer");
     await kitchen.getByText("En attente", { exact: true }).waitFor();
@@ -261,6 +306,9 @@ const PASSWORD = "motdepasse-test";
     await admin.go("Restaurants", "Avis");
     await admin.getByRole("link", { name: "À valider (2)" }).click();
     await admin.getByText("→ 4 500 F CFA").waitFor();
+    await admin
+      .getByText("Accompagnement (un choix) : Pain, Riz +300 F CFA")
+      .waitFor();
     await admin.shot("valider");
     await admin.tap("Valider Soupe de test");
     await admin.getByRole("link", { name: "À valider (1)" }).waitFor();
@@ -331,6 +379,8 @@ const PASSWORD = "motdepasse-test";
         throw Error("Plat d’un autre restaurant sur la page");
       await client.shot("restaurant" + width);
       await client.tap("Ajouter Brochettes");
+      await client.getByLabel("Sans oignons").check();
+      await client.tap(/^Ajouter · 1 500/);
       if (width < 900) await client.tap("Panier");
       await client.tap("Commander");
       await client.getByLabel("Votre nom").fill("Client Test");
@@ -378,6 +428,9 @@ const PASSWORD = "motdepasse-test";
       await card(kitchen).getByText("+22670000009").waitFor();
       if (await card(kitchen).getByText("Portail bleu").count())
         throw Error("Repère visible en cuisine");
+      await card(kitchen)
+        .getByText("Brochettes de test · Sans oignons")
+        .waitFor();
       await card(kitchen).getByText("Précision : Sans piment").waitFor();
       await card(kitchen)
         .getByText(/Commande d’essai/)

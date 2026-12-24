@@ -4,6 +4,7 @@ import type { DishRequest } from "../../lib/requests";
 import Picture from "../picture";
 import type { Data } from "./admin";
 import type { Send } from "./forms";
+import { describe } from "./options";
 import { usePages } from "./pager";
 export default function Validate({ data, run }: { data: Data; run: Send }) {
   const { shown, pager } = usePages(data.requests, "Pages de demandes");
@@ -42,6 +43,7 @@ function Card({
         ["Prix", money(dish.price), money(q.price)],
         ["Catégorie", categories[dish.category], categories[q.category]],
         ["Description", dish.description, q.description],
+        ["Choix", describe(dish.options), describe(q.options)],
       ].filter(([, before, after]) => before !== after)
     : [];
   return (
@@ -58,6 +60,12 @@ function Card({
         <p>
           {categories[q.category]}
           {q.description && " · " + q.description}
+          {q.options.length > 0 && (
+            <>
+              <br />
+              {describe(q.options)}
+            </>
+          )}
         </p>
       )}
       {changes.map(([name, before, after]) => (

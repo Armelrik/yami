@@ -64,10 +64,18 @@ test("plats proposés : rien n’est publié avant validation", async () => {
   await withdraw(change.id, "1");
   assert.equal(await images(), 1);
   // Sans nouvelle photo, celle du plat est conservée.
-  await propose({ ...edit, price: 1200 });
+  const options = [
+    {
+      name: "Taille",
+      kind: "one" as const,
+      choices: [{ name: "XL", price: 5 }],
+    },
+  ];
+  await propose({ ...edit, price: 1200, options });
   await decide((await listRequests("1"))[0].id, true);
   const [after] = await soup();
   assert.deepEqual([after.price, after.image], [1200, first.image]);
+  assert.deepEqual(after.options, options);
   // Un plat retiré entre-temps ne revient pas.
   await propose({ ...edit, price: 1300 });
   const [late] = await listRequests("1");

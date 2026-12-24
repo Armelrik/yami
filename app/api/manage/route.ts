@@ -24,6 +24,7 @@ import {
   parseHours,
   parsePhone,
 } from "../../../lib/core";
+import { parseOptions } from "../../../lib/options";
 import { currentAccount } from "../../../lib/identity";
 const fail = (status: number, error: string) =>
   Response.json({ error }, { status });
@@ -126,8 +127,14 @@ export async function POST(req: Request) {
       return fail(404, "Élément introuvable.");
   }
   const price = amount(input.price, 1);
+  const options = parseOptions(input.options ?? dish?.options ?? []);
   if (input.action === "dish") {
     if (!price) return fail(400, "Prix invalide.");
+    if (!options)
+      return fail(
+        400,
+        "Choix invalides : chaque titre et chaque proposition doit avoir un nom différent.",
+      );
     if (
       !Number.isInteger(input.category) ||
       input.category < 1 ||
@@ -164,7 +171,8 @@ export async function POST(req: Request) {
           name === dish.name &&
           price === dish.price &&
           input.category === dish.category &&
-          description === dish.description
+          description === dish.description &&
+          JSON.stringify(options) === JSON.stringify(dish.options)
         )
           return fail(400, "Aucun changement à envoyer.");
         const waiting = (await listRequests(own)).some((q) => !q.refused);
@@ -176,6 +184,7 @@ export async function POST(req: Request) {
           price: price!,
           category: input.category,
           description,
+          options: options!,
           image,
         });
         if (!sent)
@@ -196,6 +205,7 @@ export async function POST(req: Request) {
         category: input.category,
         restaurant: input.restaurant,
         description,
+        options: options!,
         image,
       });
       return ok;
