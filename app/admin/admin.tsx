@@ -180,7 +180,11 @@ function Panel({ me, setMe }: { me: Me; setMe: (me: Me | null) => void }) {
         {tab === "encours" && (
           <>
             <Board me={me} />
-            {data && <Launch data={data} />}
+            {data && (
+              <fieldset disabled={busy}>
+                <Launch data={data} run={run} />
+              </fieldset>
+            )}
           </>
         )}
         {tab === "historique" && <History />}

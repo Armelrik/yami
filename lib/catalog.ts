@@ -7,6 +7,7 @@ import {
   type Restaurant,
 } from "./core";
 import { query } from "./db";
+import { samples } from "./launch";
 export async function getSettings() {
   const [row] = await query("SELECT payload FROM settings WHERE id=1");
   return { ...defaults, ...(row ? JSON.parse(String(row.payload)) : {}) };
@@ -111,6 +112,14 @@ export async function saveDish(
 }
 export const setOpen = (id: string, value: boolean) =>
   query("UPDATE restaurants SET is_open=$1 WHERE id=$2", [Number(value), id]);
+// Ouvre ou ferme ensemble les restaurants d'exemple, sans toucher aux vrais.
+export async function setDemo(value: boolean) {
+  for (const [id, name] of Object.entries(samples))
+    await query(
+      "UPDATE restaurants SET is_open=$1 WHERE id=$2 AND name=$3 AND archived=0",
+      [Number(value), id, name],
+    );
+}
 export const setHours = (id: string, hours: string) =>
   query("UPDATE restaurants SET hours=$1 WHERE id=$2", [hours, id]);
 export const setAvailable = (id: string, value: boolean) =>

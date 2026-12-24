@@ -193,6 +193,8 @@ export type Order = ReturnType<typeof quote> & {
   address: string;
   time: number;
   promo?: string;
+  // Précision du client pour la cuisine : « sans piment ».
+  note?: string;
 };
 export type TrackedOrder = Order & { events: OrderEvent[]; rating?: number };
 // Le quartier seul est montré tant que le livreur n'a pas pris la course.

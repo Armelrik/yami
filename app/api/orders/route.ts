@@ -80,6 +80,9 @@ export async function POST(req: Request) {
     return fail(400, "Indiquez votre nom.");
   if (address.length < 4 || address.length > 250)
     return fail(400, "Précisez l’adresse de livraison.");
+  const note = typeof input.note === "string" ? input.note.trim() : "";
+  if (note.length > 140)
+    return fail(400, "Précision trop longue : 140 caractères au maximum.");
   // Limite par IP large : de nombreux mobiles partagent la même adresse.
   if (
     !(await underLimit("order-phone:" + phone, 10, 60)) ||
@@ -108,6 +111,7 @@ export async function POST(req: Request) {
   const order = {
     ...bill,
     promo,
+    note: note || undefined,
     restaurantName: shop.name,
     id: crypto.randomUUID(),
     time: Date.now(),

@@ -89,6 +89,18 @@ const PASSWORD = "motdepasse-test";
     await fits("ouverture");
     await admin.shot("ouverture390");
     await admin.setViewportSize({ width: 1280, height: 900 });
+    // La démo s'ouvre et se ferme d'un bloc, avec une mention pour les clients.
+    await admin.tap("Ouvrir la démo");
+    await admin.getByRole("button", { name: "Fermer la démo" }).waitFor();
+    const trial = await open("/restaurant/4");
+    await trial.getByText("Ouvert", { exact: true }).waitFor();
+    await trial
+      .getByText(/Restaurant d’exemple/)
+      .first()
+      .waitFor();
+    await trial.shot("demo", false);
+    await admin.tap("Fermer la démo");
+    await admin.getByRole("button", { name: "Ouvrir la démo" }).waitFor();
     await admin.getByRole("link", { name: /Indiquer un contact/ }).click();
     await admin.getByLabel("Téléphone de contact").waitFor();
     await admin.go("Réglages", "Équipe");
@@ -330,6 +342,7 @@ const PASSWORD = "motdepasse-test";
       // Le code vaut une fois par numéro : le second passage est refusé.
       const basket = client.getByRole("dialog"),
         first = width === 1536;
+      await basket.getByLabel("Précision").fill("Sans piment");
       await basket.getByLabel("Code promo").fill("test20");
       await client.shot("panier" + width, false);
       await basket.getByText("Commander").click();
@@ -339,6 +352,8 @@ const PASSWORD = "motdepasse-test";
         await basket.getByText("Commander").click();
       }
       await basket.getByText(first ? "2 000 F CFA" : "2 300 F CFA").waitFor();
+      await basket.getByText("Précision : Sans piment").waitFor();
+      await basket.getByText(/commandes sont des essais/).waitFor();
       await client.shot("confirmation" + width, false);
       await client.tap("Valider la commande");
       const title = await client
@@ -363,6 +378,10 @@ const PASSWORD = "motdepasse-test";
       await card(kitchen).getByText("+22670000009").waitFor();
       if (await card(kitchen).getByText("Portail bleu").count())
         throw Error("Repère visible en cuisine");
+      await card(kitchen).getByText("Précision : Sans piment").waitFor();
+      await card(kitchen)
+        .getByText(/Commande d’essai/)
+        .waitFor();
       await kitchen.shot("cuisine");
       await card(kitchen).getByText("Accepter").click();
       await card(kitchen).getByText("Marquer prête").click();
@@ -372,6 +391,8 @@ const PASSWORD = "motdepasse-test";
         throw Error("Téléphone visible avant la prise en charge");
       await card(courier).getByText("Récupérer la commande").click();
       await card(courier).getByText("Portail bleu").waitFor();
+      if (await card(courier).getByText("Sans piment").count())
+        throw Error("Précision visible par le livreur");
       await courier.shot("livreur");
       await card(courier).getByText("Marquer livrée").click();
       await client.getByText("Livrée · " + id).waitFor();

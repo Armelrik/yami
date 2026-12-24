@@ -33,6 +33,7 @@ import {
   type Review,
   type TrackedOrder,
 } from "../lib/core";
+import { isSample, isTrial } from "../lib/launch";
 import { current, isActive, labels, nextMoves } from "../lib/flow";
 import { api, reason, usePolling } from "./client";
 import AccountBox, { useAccount } from "./account";
@@ -69,6 +70,7 @@ export default function Home({
     [contact, identify] = useState(["", ""]),
     [orders, list] = useState<TrackedOrder[]>([]),
     [promo, setPromo] = useState(""),
+    [note, setNote] = useState(""),
     [draft, setDraft] = useState<Order>(),
     [error, warn] = useState(""),
     [busy, wait] = useState(false),
@@ -174,6 +176,7 @@ export default function Home({
         }
         setCart({});
         setPromo("");
+        setNote("");
         show("Mes commandes");
       } else {
         if (!complete) {
@@ -187,6 +190,7 @@ export default function Home({
             customer: contact[0],
             phone: contact[1],
             promo: promo.trim(),
+            note: note.trim(),
           }),
         );
         show("Confirmer la commande");
@@ -289,6 +293,12 @@ export default function Home({
       </div>
     );
   }
+  const demo = (
+    <p className="notice">
+      Restaurant d’exemple : les commandes sont des essais, rien n’est livré ni
+      à payer.
+    </p>
+  );
   const basket = (
     <>
       <h2>
@@ -298,6 +308,7 @@ export default function Home({
       {shop ? (
         <>
           <h3>{shop.name}</h3>
+          {isSample(shop) && demo}
           {bill.lines.map((l) => (
             <div className="line" key={l.id}>
               <Picture src={l.image} category={l.category} />
@@ -336,6 +347,15 @@ export default function Home({
             </div>
             <ChevronRight />
           </button>
+          <input
+            className="promo note"
+            aria-label="Précision pour le restaurant"
+            placeholder="Précision : sans piment… (facultatif)"
+            maxLength={140}
+            autoComplete="off"
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+          />
           <input
             className="promo"
             aria-label="Code promo"
@@ -483,6 +503,7 @@ export default function Home({
                 ),
             )}
           </div>
+          {page && isSample(page) && demo}
           {!page && !restaurants.some((r) => r.open) && (
             <p className="notice" role="status">
               Nos restaurants sont fermés pour le moment. Parcourez la carte,
@@ -551,6 +572,7 @@ export default function Home({
                 {r.name}
                 <small>
                   {shopStatus(r)}
+                  {isSample(r) && " · Exemple"}
                   {r.zone && " · " + r.zone}
                   {r.reviews > 0 && " · " + ratingLabel(r)}
                 </small>
@@ -741,8 +763,17 @@ export default function Home({
             {draft.promo && !draft.discount && (
               <p>Code {draft.promo} : livraison offerte.</p>
             )}
-            <p>Paiement en espèces à la livraison · Prix garanti 5 min</p>
-            <p>Le restaurant peut vous appeler avant de préparer le repas.</p>
+            {draft.note && <p>Précision : {draft.note}</p>}
+            {isTrial(draft) ? (
+              demo
+            ) : (
+              <>
+                <p>Paiement en espèces à la livraison · Prix garanti 5 min</p>
+                <p>
+                  Le restaurant peut vous appeler avant de préparer le repas.
+                </p>
+              </>
+            )}
             <button
               className="cta"
               disabled={busy}
@@ -775,6 +806,12 @@ export default function Home({
                       {o.restaurantName}
                       <br />
                       {o.address}
+                      {o.note && (
+                        <>
+                          <br />
+                          Précision : {o.note}
+                        </>
+                      )}
                     </p>
                     <Timeline order={o} />
                     {o.rating ? (

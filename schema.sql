@@ -71,6 +71,7 @@ ALTER TABLE restaurants ADD COLUMN IF NOT EXISTS hours text;
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS commission integer;
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS total integer;
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS dishes integer;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS note text;
 CREATE TABLE IF NOT EXISTS dish_requests(
  id text PRIMARY KEY, restaurant text NOT NULL REFERENCES restaurants(id), dish text NOT NULL,
  name text NOT NULL, price integer NOT NULL, category integer NOT NULL, image text NOT NULL,

@@ -85,6 +85,7 @@ test("le personnel ne voit que le nécessaire", async () => {
     customer: "Test",
     phone,
     address: "Koulouba · Portail bleu",
+    note: "Sans piment",
     time: Date.now(),
   });
   assert.equal(await s.confirmOrder("invite", id), "expired");
@@ -94,6 +95,7 @@ test("le personnel ne voit que le nécessaire", async () => {
   const [seen] = await s.staffQueue(awa);
   assert.equal(seen.address, "Koulouba");
   assert.equal(seen.phone, phone);
+  assert.equal(seen.note, "Sans piment");
   assert.equal((await s.staffQueue(maquis)).length, 0);
   assert.equal((await s.staffQueue(c1)).length, 0);
   assert.equal((await s.staffQueue(admin)).length, 1);
@@ -108,8 +110,11 @@ test("le personnel ne voit que le nécessaire", async () => {
   const [mine] = await s.staffQueue(c1);
   assert.equal(mine.address, "Koulouba · Portail bleu");
   assert.equal(mine.events.length, 2);
+  assert.equal(mine.note, undefined);
   assert.equal((await s.staffQueue(c2)).length, 0);
   await s.purge(Date.now() + 91 * 1440 * MIN);
   const [old] = await s.history("invite");
   assert.deepEqual([old.phone, old.address, old.total], ["", "", 3100]);
+  assert.equal(old.note, undefined);
+  assert.ok(!JSON.stringify(old).includes("piment"));
 });

@@ -55,15 +55,16 @@ export default async function Infos() {
             <p>
               Ces règles valent pour le site et l’application Android Yami. Pour
               livrer une commande, Yami enregistre votre nom, votre téléphone,
-              votre adresse ou position et le contenu du panier. Le restaurant
-              voit votre nom, votre téléphone et votre quartier. Le livreur qui
-              prend la course voit aussi votre point de repère. L’équipe de Yami
-              a accès à l’ensemble de la commande.
+              votre adresse ou position, le contenu du panier et votre précision
+              éventuelle pour le restaurant. Le restaurant voit votre nom, votre
+              téléphone et votre quartier. Le livreur qui prend la course voit
+              aussi votre point de repère. L’équipe de Yami a accès à l’ensemble
+              de la commande.
             </p>
             <p>
-              Le nom, le téléphone et l’adresse sont destinés à être effacés{" "}
-              {RETENTION_DAYS} jours après la commande. Ils ne servent ni à la
-              publicité ni à la revente.
+              Le nom, le téléphone, l’adresse et la précision sont destinés à
+              être effacés {RETENTION_DAYS} jours après la commande. Ils ne
+              servent ni à la publicité ni à la revente.
             </p>
             <p>
               Votre note et votre commentaire sont publics et affichés sans

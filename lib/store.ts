@@ -8,13 +8,14 @@ type Row = Record<string, unknown>;
 const DAY = 86400000;
 export const RETENTION_DAYS = 90;
 const columns =
-  "o.id,o.owner,o.restaurant,o.customer,o.phone,o.address,o.payload,o.confirmed";
+  "o.id,o.owner,o.restaurant,o.customer,o.phone,o.address,o.note,o.payload,o.confirmed";
 const toOrder = (r: Row, steps: Row[]): TrackedOrder => ({
   ...JSON.parse(String(r.payload)),
   id: String(r.id),
   customer: String(r.customer),
   phone: String(r.phone),
   address: String(r.address),
+  note: String(r.note ?? "") || undefined,
   time: Number(r.confirmed),
   events: steps
     .filter((e) => e.order_id === r.id)
@@ -23,9 +24,9 @@ const toOrder = (r: Row, steps: Row[]): TrackedOrder => ({
 // La commission est figée ici, dans sa propre colonne : ni le client ni la
 // cuisine ne la reçoivent, et un nouveau taux ne change pas les comptes passés.
 export async function save(owner: string, o: Order) {
-  const { id, customer, phone, address, time, ...payload } = o;
+  const { id, customer, phone, address, note, time, ...payload } = o;
   await query(
-    "INSERT INTO orders(id,owner,restaurant,customer,phone,address,payload,created,commission,total,dishes) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)",
+    "INSERT INTO orders(id,owner,restaurant,customer,phone,address,payload,created,commission,total,dishes,note) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)",
     [
       id,
       owner,
@@ -38,6 +39,7 @@ export async function save(owner: string, o: Order) {
       await commission(o.lines[0].restaurant, o.subtotal),
       o.total,
       o.subtotal,
+      note ?? "",
     ],
   );
 }
@@ -72,7 +74,7 @@ export async function purge(now = Date.now()) {
     now - DAY,
   ]);
   await query(
-    "UPDATE orders SET customer='',phone='',address='' WHERE created<$1 AND phone<>''",
+    "UPDATE orders SET customer='',phone='',address='',note='' WHERE created<$1 AND phone<>''",
     [now - RETENTION_DAYS * DAY],
   );
   await query(
@@ -155,8 +157,14 @@ export async function staffQueue(actor: Account): Promise<TrackedOrder[]> {
     );
     return found.map(({ order, courier }) =>
       courier === actor.id
-        ? order
-        : { ...order, address: zoneOf(order.address), customer: "", phone: "" },
+        ? { ...order, note: undefined }
+        : {
+            ...order,
+            note: undefined,
+            address: zoneOf(order.address),
+            customer: "",
+            phone: "",
+          },
     );
   }
   return [];

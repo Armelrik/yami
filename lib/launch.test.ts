@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { defaults, type Dish, type Restaurant } from "./core";
-import { isSample, launchSteps } from "./launch";
+import { defaults, type Dish, type Order, type Restaurant } from "./core";
+import { isSample, isTrial, launchSteps } from "./launch";
 const shop = (id: string, name: string, enabled = false) =>
   ({ id, name, enabled }) as Restaurant;
 const dish = (restaurant: string, available = true) =>
@@ -36,4 +36,7 @@ test("la liste d’ouverture se coche avec de vraies données", () => {
 test("un exemple renommé devient un vrai restaurant", () => {
   assert.ok(isSample(shop("1", "Le Maquis")));
   assert.ok(!isSample(shop("1", "Maquis de Test")));
+  const lines = [{ restaurant: "1" }] as Order["lines"];
+  assert.ok(isTrial({ lines, restaurantName: "Le Maquis" }));
+  assert.ok(!isTrial({ lines, restaurantName: "Maquis de Test" }));
 });

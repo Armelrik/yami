@@ -1,6 +1,6 @@
-import type { Catalog, Restaurant } from "./core";
+import type { Catalog, Order, Restaurant } from "./core";
 // Restaurants d'exemple posés par schema.sql ; renommés, ils comptent comme vrais.
-const samples: Record<string, string> = {
+export const samples: Record<string, string> = {
   0: "Chez Awa",
   1: "Le Maquis",
   2: "Chez Fati",
@@ -12,6 +12,9 @@ const samples: Record<string, string> = {
 };
 export const isSample = ({ id, name }: Pick<Restaurant, "id" | "name">) =>
   samples[id] === name;
+// Commande passée chez un restaurant d'exemple : un essai, sans livraison.
+export const isTrial = (o: Pick<Order, "lines" | "restaurantName">) =>
+  isSample({ id: o.lines[0]?.restaurant, name: o.restaurantName });
 type Access = { role: string; restaurant: string | null };
 export type Step = { name: string; detail: string; to: string; done: boolean };
 // Ce qu'il reste à régler avant d'accepter de vraies commandes.

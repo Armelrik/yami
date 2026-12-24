@@ -926,6 +926,10 @@ dialog form .cta,
 .promo::placeholder {
   text-transform: none;
 }
+.promo.note {
+  margin-bottom: 0;
+  text-transform: none;
+}
 .totals + small {
   display: block;
   margin-bottom: 0.7rem;
@@ -1036,6 +1040,13 @@ main.pro:has(.office) {
 }
 .launch p svg {
   color: #1c6b1f;
+}
+.launch .ghost {
+  display: block;
+  margin: 1.2rem 0 0.4rem;
+}
+dialog .notice {
+  margin: 0.9rem 0;
 }
 .launch strong {
   display: block;

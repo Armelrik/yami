@@ -15,6 +15,7 @@ import AccountBox, {
   useSend,
   type Me,
 } from "../account";
+import { isTrial } from "../../lib/launch";
 import { api, usePolling } from "../client";
 import type { DishRequest } from "../../lib/requests";
 import Dishes from "../admin/dishes";
@@ -225,6 +226,14 @@ export function Board({ me }: { me: Me }) {
               {l.count} × {l.name}
             </div>
           ))}
+          {isTrial(o) && (
+            <p className="notice">
+              Commande d’essai : rien à préparer ni à livrer.
+            </p>
+          )}
+          {o.note && me.role !== "courier" && (
+            <p className="notice">Précision : {o.note}</p>
+          )}
           <p>
             {o.address}
             {o.phone && (

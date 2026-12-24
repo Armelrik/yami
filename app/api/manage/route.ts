@@ -7,6 +7,7 @@ import {
   saveRestaurant,
   saveSettings,
   setAvailable,
+  setDemo,
   setHours,
   setOpen,
 } from "../../../lib/catalog";
@@ -197,6 +198,11 @@ export async function POST(req: Request) {
         description,
         image,
       });
+      return ok;
+    case "demo":
+      if (typeof input.value !== "boolean")
+        return fail(400, "Demande invalide.");
+      await setDemo(input.value);
       return ok;
     case "decide": {
       if (typeof input.id !== "string" || typeof input.value !== "boolean")
