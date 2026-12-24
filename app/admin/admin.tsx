@@ -3,6 +3,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import {
   categories,
   money,
+  normalize,
   shopStatus,
   type Catalog,
   type Dish,
@@ -339,8 +340,16 @@ function DishForm({
     </form>
   );
 }
+const PER_PAGE = 10;
 function Menu({ data, run }: { data: Data; run: Send }) {
-  const [editing, edit] = useState("");
+  const [editing, edit] = useState(""),
+    [query, search] = useState(""),
+    [wanted, turn] = useState(1);
+  const matches = data.restaurants.filter((r) =>
+    normalize(r.name + " " + r.zone).includes(normalize(query.trim())),
+  );
+  const pages = Math.max(1, Math.ceil(matches.length / PER_PAGE)),
+    page = Math.min(wanted, pages);
   const close = () => edit("");
   const remove = (kind: string, id: string, name: string) => {
     if (confirm(`Retirer « ${name} » du site ?`))
@@ -349,7 +358,19 @@ function Menu({ data, run }: { data: Data; run: Send }) {
   return (
     <>
       <h2>Restaurants et plats</h2>
-      {data.restaurants.map((r) => (
+      <input
+        className="find"
+        type="search"
+        aria-label="Rechercher un restaurant"
+        placeholder="Rechercher un restaurant ou un quartier"
+        value={query}
+        onChange={(e) => {
+          search(e.target.value);
+          turn(1);
+        }}
+      />
+      {!matches.length && <p role="status">Aucun restaurant trouvé.</p>}
+      {matches.slice((page - 1) * PER_PAGE, page * PER_PAGE).map((r) => (
         <details key={r.id}>
           <summary>
             {r.name} · {shopStatus(r)}
@@ -437,9 +458,42 @@ function Menu({ data, run }: { data: Data; run: Send }) {
           </details>
         </details>
       ))}
+      {pages > 1 && (
+        <div
+          className="pages"
+          role="navigation"
+          aria-label="Pages de restaurants"
+        >
+          <button
+            className="ghost"
+            disabled={page === 1}
+            onClick={() => turn(page - 1)}
+          >
+            Précédent
+          </button>
+          <span>
+            Page {page} sur {pages}
+          </span>
+          <button
+            className="ghost"
+            disabled={page === pages}
+            onClick={() => turn(page + 1)}
+          >
+            Suivant
+          </button>
+        </div>
+      )}
       <details>
         <summary>Ajouter un restaurant</summary>
-        <RestaurantForm run={run} done={close} />
+        <RestaurantForm
+          run={run}
+          done={() => {
+            // Le nouveau restaurant est le dernier : on affiche sa page.
+            close();
+            search("");
+            turn(Infinity);
+          }}
+        />
       </details>
     </>
   );

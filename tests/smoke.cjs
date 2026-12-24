@@ -230,6 +230,42 @@ const PASSWORD = "motdepasse-test";
     await rated.reload({ waitUntil: "networkidle" });
     if (await rated.getByText("Très bon repas.").count())
       throw Error("Commentaire masqué encore visible");
+    // Carte : dix restaurants par page, recherche en haut.
+    await admin.evaluate(async () => {
+      for (const name of ["Essai A", "Essai B"])
+        await fetch("/api/manage", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "restaurant", name }),
+        });
+    });
+    await admin.reload({ waitUntil: "networkidle" });
+    await admin.tap("Carte");
+    const listed = admin.locator("summary").filter({ hasText: " · " });
+    const expect = async (n, what) => {
+      if ((await listed.count()) !== n) throw Error("Carte : " + what);
+    };
+    await expect(10, "dix restaurants attendus");
+    if (await admin.getByText(/^Page /).count())
+      throw Error("Pagination inutile à dix restaurants");
+    await admin.getByText("Ajouter un restaurant").click();
+    await admin.getByLabel("Nom du restaurant").fill("Essai C");
+    await admin
+      .locator("form")
+      .filter({ has: admin.getByLabel("Nom du restaurant") })
+      .getByText("Enregistrer")
+      .click();
+    await admin.getByText("Page 2 sur 2").waitFor();
+    await expect(1, "le nouveau restaurant seul en page 2");
+    await admin.tap("Précédent");
+    await expect(10, "dix restaurants en page 1");
+    await admin.shot("pages");
+    await admin.setViewportSize({ width: 390, height: 900 });
+    await admin.shot("pages390");
+    await admin.tap("Suivant");
+    await admin.getByLabel("Rechercher un restaurant").fill("gounghin");
+    await admin.getByText(/^Le Coin Braisé · /).waitFor();
+    await expect(1, "recherche par quartier");
     const infos = await open("/infos", 1280);
     await infos.getByRole("link", { name: "+22670112233" }).waitFor();
     await infos.shot("infos");
