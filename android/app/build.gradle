@@ -1,0 +1,58 @@
+plugins {
+    id "com.android.application"
+}
+
+// Adresse du site ouvert par l'application. En changer demande aussi de publier
+// /.well-known/assetlinks.json sur la nouvelle adresse.
+def site = "yami-silk-alpha.vercel.app"
+
+// Clé de signature, jamais dans le dépôt : voir README.md.
+def signing = new Properties()
+def signingFile = file(System.getenv("YAMI_SIGNING") ?: "../signature.properties")
+if (signingFile.exists()) signingFile.withInputStream { signing.load(it) }
+
+android {
+    namespace "bf.yami.app"
+    compileSdk 36
+
+    defaultConfig {
+        applicationId "bf.yami.app"
+        minSdk 23
+        targetSdk 36
+        versionCode 1
+        versionName "1.0.0"
+        resValue "string", "site", site
+        resValue "string", "site_url", "https://$site/"
+        resValue "string", "asset_statements",
+            /[{\"relation\":[\"delegate_permission\/common.handle_all_urls\"],\"target\":{\"namespace\":\"web\",\"site\":\"https:\/\/$site\"}}]/
+        manifestPlaceholders = [site: site]
+    }
+
+    signingConfigs {
+        release {
+            if (signing.storeFile) {
+                storeFile file(signing.storeFile)
+                storePassword signing.storePassword
+                keyAlias signing.keyAlias
+                keyPassword signing.storePassword
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile("proguard-android-optimize.txt")
+            if (signing.storeFile) signingConfig signingConfigs.release
+        }
+    }
+
+    buildFeatures {
+        resValues true
+    }
+}
+
+dependencies {
+    implementation "com.google.androidbrowserhelper:androidbrowserhelper:2.7.2"
+}

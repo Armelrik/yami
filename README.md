@@ -42,6 +42,12 @@ Carte des restaurants (lib/requests.ts) : dans /pro, un restaurant propose ses p
 
 Sans DATABASE_URL, le serveur utilise SQLite dans .data. Les photos sont réduites par le navigateur et stockées en base. Les coordonnées sont effacées 90 jours après la commande et les devis abandonnés après un jour ; ce nettoyage s’exécute à chaque commande confirmée.
 
+## Application Android
+
+Le dossier android/ contient une Trusted Web Activity : l’application (bf.yami.app) affiche le site en plein écran et suit ses mises à jour. Compilation avec le SDK Android 36 et Java 21 : `cd android && gradle :app:assembleRelease :app:bundleRelease`. La clé d’envoi reste hors du dépôt : `android/signature.properties` (ou le fichier désigné par YAMI_SIGNING) contient storeFile, storePassword et keyAlias. Augmenter versionCode à chaque envoi.
+
+public/.well-known/assetlinks.json doit lister l’empreinte SHA-256 de la clé d’envoi et celle de la signature Google Play ; sinon une barre d’adresse apparaît dans l’application. Changer de domaine demande une nouvelle version (app/build.gradle et res/xml/shortcuts.xml).
+
 ## Déploiement Vercel
 
 La production suit main. DATABASE_URL (chaîne Neon) et SETUP_TOKEN sont définies côté serveur, jamais avec le préfixe NEXT_PUBLIC_. `npm run vercel-build` initialise et vérifie le schéma avant compilation. Les prévisualisations ont besoin de leur propre branche Neon.

@@ -1,0 +1,10 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "bf.yami.app",
+      "sha256_cert_fingerprints": ["2A:70:5D:72:3F:E2:15:6D:72:6B:7D:4F:33:31:63:5A:9D:63:29:A4:70:93:54:0C:F6:31:D1:F5:5D:11:03:E2"]
+    }
+  }
+]

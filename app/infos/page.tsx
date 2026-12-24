@@ -53,11 +53,12 @@ export default async function Infos() {
           <section id="confidentialite">
             <h2>Confidentialité</h2>
             <p>
-              Pour livrer une commande, Yami enregistre votre nom, votre
-              téléphone, votre adresse ou position et le contenu du panier. Le
-              restaurant voit votre nom, votre téléphone et votre quartier. Le
-              livreur qui prend la course voit aussi votre point de repère.
-              L’équipe de Yami a accès à l’ensemble de la commande.
+              Ces règles valent pour le site et l’application Android Yami. Pour
+              livrer une commande, Yami enregistre votre nom, votre téléphone,
+              votre adresse ou position et le contenu du panier. Le restaurant
+              voit votre nom, votre téléphone et votre quartier. Le livreur qui
+              prend la course voit aussi votre point de repère. L’équipe de Yami
+              a accès à l’ensemble de la commande.
             </p>
             <p>
               Le nom, le téléphone et l’adresse sont destinés à être effacés{" "}
@@ -81,6 +82,12 @@ export default async function Infos() {
               messages passent par le service de votre navigateur (Google,
               Apple, Mozilla ou Microsoft) sous forme chiffrée.
             </p>
+            {(s.phone || s.email) && (
+              <p>
+                Pour consulter ou faire effacer vos données, écrivez ou appelez
+                : {[s.phone, s.email].filter(Boolean).join(" · ")}.
+              </p>
+            )}
           </section>
         </div>
       </Shell>

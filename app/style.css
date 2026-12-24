@@ -777,6 +777,8 @@ fieldset {
   .filters button {
     padding: 0;
     font-size: 0.85rem;
+    overflow: visible;
+    line-height: 1.4;
   }
   .filters img,
   .filters .blank {

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutId="commandes"
+        android:shortcutShortLabel="@string/raccourci_commandes">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="https://yami-silk-alpha.vercel.app/#commandes"
+            android:targetClass="com.google.androidbrowserhelper.trusted.LauncherActivity"
+            android:targetPackage="bf.yami.app" />
+    </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutId="pro"
+        android:shortcutShortLabel="@string/raccourci_pro">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="https://yami-silk-alpha.vercel.app/pro"
+            android:targetClass="com.google.androidbrowserhelper.trusted.LauncherActivity"
+            android:targetPackage="bf.yami.app" />
+    </shortcut>
+</shortcuts>

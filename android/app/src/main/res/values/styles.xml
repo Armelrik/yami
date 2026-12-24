@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Yami" parent="@android:style/Theme.Translucent.NoTitleBar">
+        <item name="android:colorPrimary">@color/rouge</item>
+        <item name="android:colorAccent">@color/rouge</item>
+    </style>
+</resources>

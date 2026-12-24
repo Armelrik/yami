@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Yami</string>
+    <string name="raccourci_commandes">Mes commandes</string>
+    <string name="raccourci_pro">Espace pro</string>
+</resources>
