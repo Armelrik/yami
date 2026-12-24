@@ -22,6 +22,19 @@ export async function linkDevice() {
   await api({ subscription: s.toJSON() }, "POST", "/api/push");
   return true;
 }
+// Un même navigateur n'a qu'un abonnement, partagé entre personnel et client.
+async function register(url: string) {
+  await navigator.serviceWorker.register("/sw.js");
+  const { pushManager } = await navigator.serviceWorker.ready;
+  const { key } = await api(undefined, "GET", url);
+  const s =
+    (await pushManager.getSubscription()) ??
+    (await pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: key,
+    }));
+  return s.toJSON();
+}
 export default function Alerts() {
   const [state, set] = useState<State>(),
     [tested, setTested] = useState(false);
@@ -47,15 +60,7 @@ export default function Alerts() {
       const answer = await Notification.requestPermission();
       if (answer !== "granted")
         return set(answer === "denied" ? "blocked" : "off");
-      await navigator.serviceWorker.register("/sw.js");
-      const { pushManager } = await navigator.serviceWorker.ready;
-      const { key } = await api(undefined, "GET", "/api/push");
-      await (await pushManager.getSubscription())?.unsubscribe();
-      const s = await pushManager.subscribe({
-        userVisibleOnly: true,
-        applicationServerKey: key,
-      });
-      if (await send({ subscription: s.toJSON() })) set("on");
+      if (await send({ subscription: await register("/api/push") })) set("on");
     } catch {
       warn("Activation impossible. Vérifiez la connexion et réessayez.");
     }
@@ -122,6 +127,58 @@ export default function Alerts() {
           gardez cet écran affiché.
         </p>
       )}
+      {alert}
+    </div>
+  );
+}
+// Côté client : proposé dans « Mes commandes », rien si l'appareil ne peut pas.
+export function Follow() {
+  const [on, set] = useState<boolean>();
+  const { send, busy, warn, alert } = useSend("/api/suivi");
+  useEffect(() => {
+    if (!supported() || Notification.permission === "denied") return;
+    (async () => {
+      const s = await device();
+      const linked = !!s && localStorage.yamiSuivi === "1";
+      if (linked) await api({ subscription: s.toJSON() }, "POST", "/api/suivi");
+      set(linked);
+    })().catch(() => set(false));
+  }, []);
+  if (on === undefined) return null;
+  return (
+    <div className="alerts">
+      <button
+        className="ghost"
+        role="switch"
+        aria-checked={on}
+        disabled={busy}
+        onClick={async () => {
+          warn("");
+          try {
+            if (on) {
+              const s = await device();
+              if (s && !(await send({ endpoint: s.endpoint }, "DELETE")))
+                return;
+              localStorage.removeItem("yamiSuivi");
+              return set(false);
+            }
+            const answer = await Notification.requestPermission();
+            if (answer !== "granted")
+              return warn(
+                "Notifications non autorisées. Suivez votre commande ici.",
+              );
+            if (await send({ subscription: await register("/api/suivi") })) {
+              localStorage.yamiSuivi = "1";
+              set(true);
+            }
+          } catch {
+            warn("Activation impossible. Vérifiez la connexion et réessayez.");
+          }
+        }}
+      >
+        <Bell />
+        {on ? "Notifications activées" : "Me prévenir de l’avancement"}
+      </button>
       {alert}
     </div>
   );

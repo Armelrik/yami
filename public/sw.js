@@ -11,7 +11,7 @@ self.addEventListener("push", (e) => {
       body: n.body || "Ouvrez Yami pour voir les commandes.",
       tag: n.tag,
       renotify: !!n.tag,
-      requireInteraction: true,
+      requireInteraction: !!n.urgent,
       vibrate: [300, 100, 300, 100, 300],
       icon: "/icon-192.png",
       data: n.url || "/pro",

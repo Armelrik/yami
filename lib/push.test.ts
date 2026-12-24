@@ -39,6 +39,54 @@ test("abonnement : seuls les services des navigateurs sont acceptés", async () 
   assert.equal(parseSubscription({ ...good, keys: { auth: "x" } }), null);
   assert.equal(parseSubscription(null), null);
 });
+test("suivi client : ses seules commandes, sans relancer un appareil disparu", async () => {
+  const p = await import("./push");
+  const { query } = await import("./db");
+  const { adoptOrders, purge } = await import("./store");
+  await p.follow("client-a", device("a"));
+  await p.follow("client-b", device("b"));
+  const order: any = {
+    id: crypto.randomUUID(),
+    restaurantName: "Le Maquis",
+    customer: "Cliente Secrète",
+    phone: "+22670999999",
+    address: "Koulouba · Portail bleu",
+    total: 3500,
+  };
+  let seen: string[] = [],
+    texts = "";
+  const send = async (s: { endpoint: string }, text: string) => {
+    seen.push(s.endpoint.split("/").at(-1)!);
+    texts += text;
+  };
+  const found = { order, owner: "client-a" };
+  for (const status of [
+    "recue",
+    "acceptee",
+    "prete",
+    "en_route",
+    "livree",
+    "refusee",
+    "annulee",
+  ] as const)
+    await p.tellClient(found, status, send);
+  assert.deepEqual(seen, Array(5).fill("a"));
+  assert.match(texts, /Préparez 3\s500\sF CFA/);
+  for (const secret of ["Secrète", "70999999", "Koulouba"])
+    assert.ok(!texts.includes(secret), secret);
+  await p.unfollow("client-b", device("a").endpoint);
+  await adoptOrders("client-a", "compte-a");
+  assert.equal(await p.tellClient(found, "livree", send), 0);
+  const own = { order, owner: "compte-a" };
+  assert.equal(await p.tellClient(own, "livree", send), 1);
+  await p.tellClient(own, "livree", async () => {
+    throw Object.assign(Error(), { statusCode: 410 });
+  });
+  const left = async () => (await query("SELECT 1 FROM client_devices")).length;
+  assert.equal(await left(), 1);
+  await purge(Date.now() + 31 * 86400000);
+  assert.equal(await left(), 0);
+});
 test("notifications : bons destinataires, sans coordonnées, appareils périmés oubliés", async () => {
   const p = await import("./push");
   const { grant, openSession, closeSession, revoke } =

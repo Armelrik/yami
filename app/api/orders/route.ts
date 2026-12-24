@@ -14,7 +14,7 @@ import {
   staffQueue,
   takeDelivery,
 } from "../../../lib/store";
-import { announce } from "../../../lib/push";
+import { announce, tellClient } from "../../../lib/push";
 import { allowed, current, moves, type Status } from "../../../lib/flow";
 import { clientIp, currentAccount, guestId } from "../../../lib/identity";
 const uuid = /^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
@@ -29,11 +29,15 @@ async function identify() {
   return { account, client: { role: "client" as const, id } };
 }
 // Part après la réponse : une panne d'envoi ne bloque jamais une commande.
-const notify = (id: string, status: Status, actor?: string) =>
+const notify = (id: string, status: Status, actor?: string, byClient = false) =>
   after(async () => {
     try {
       const found = await find(id);
-      if (found) await announce(found, status, actor);
+      if (found)
+        await Promise.all([
+          announce(found, status, actor),
+          !byClient && tellClient(found, status),
+        ]);
     } catch {
       console.error("Notifications indisponibles");
     }
@@ -145,6 +149,6 @@ export async function PATCH(req: Request) {
     }))
   )
     return new Response(null, { status: 409 });
-  notify(input.id, status, account?.id);
+  notify(input.id, status, account?.id, actor === client);
   return Response.json({ ok: true });
 }

@@ -94,6 +94,10 @@ export async function readSession(token: string, now = Date.now()) {
 // Se déconnecter coupe aussi les notifications de l'appareil. Une session
 // simplement expirée les laisse : un restaurant ne doit pas rater de commande.
 export async function closeSession(token: string) {
+  await query(
+    "DELETE FROM client_devices WHERE endpoint IN (SELECT endpoint FROM push_devices WHERE session=$1)",
+    [hash(token)],
+  );
   await query("DELETE FROM push_devices WHERE session=$1", [hash(token)]);
   await query("DELETE FROM sessions WHERE token=$1", [hash(token)]);
 }

@@ -50,6 +50,32 @@ const PASSWORD = "motdepasse-test";
       )
         throw Error("Débordement sur mobile : " + where);
     };
+    const fakePush = async (p) => {
+      await p.context().grantPermissions(["notifications"], {
+        origin: BASE,
+      });
+      await p.evaluate(() => {
+        const code = (n) =>
+          btoa(String.fromCharCode(...Array(n).fill(4)))
+            .replaceAll("+", "-")
+            .replaceAll("/", "_")
+            .replaceAll("=", "");
+        let current = null;
+        PushManager.prototype.getSubscription = async () => current;
+        PushManager.prototype.subscribe = async ({ applicationServerKey }) => {
+          if (applicationServerKey.length !== 87) throw Error("Clé absente");
+          const endpoint = "https://fcm.googleapis.com/fcm/send/essai";
+          return (current = {
+            endpoint,
+            toJSON: () => ({
+              endpoint,
+              keys: { p256dh: code(65), auth: code(16) },
+            }),
+            unsubscribe: async () => !(current = null),
+          });
+        };
+      });
+    };
     const closed = await open("/");
     await fits("accueil", closed);
     await closed.getByText(/restaurants sont fermés/).waitFor();
@@ -138,30 +164,7 @@ const PASSWORD = "motdepasse-test";
       throw Error("Fiche non conservée");
     const kitchen = await login("70000001", cook);
     // Notifications : abonnement simulé, puis vraie réception par sw.js.
-    await kitchen.context().grantPermissions(["notifications"], {
-      origin: BASE,
-    });
-    await kitchen.evaluate(() => {
-      const code = (n) =>
-        btoa(String.fromCharCode(...Array(n).fill(4)))
-          .replaceAll("+", "-")
-          .replaceAll("/", "_")
-          .replaceAll("=", "");
-      let current = null;
-      PushManager.prototype.getSubscription = async () => current;
-      PushManager.prototype.subscribe = async ({ applicationServerKey }) => {
-        if (applicationServerKey.length !== 87) throw Error("Clé absente");
-        const endpoint = "https://fcm.googleapis.com/fcm/send/essai";
-        return (current = {
-          endpoint,
-          toJSON: () => ({
-            endpoint,
-            keys: { p256dh: code(65), auth: code(16) },
-          }),
-          unsubscribe: async () => !(current = null),
-        });
-      };
-    });
+    await fakePush(kitchen);
     await kitchen.tap("Activer les notifications");
     await kitchen.getByText("Notifications activées").waitFor();
     await kitchen.shot("notifications");
@@ -224,6 +227,14 @@ const PASSWORD = "motdepasse-test";
     await fits("carte du restaurant", kitchen);
     await kitchen.shot("macarte");
     const visitor = await open("/restaurant/1");
+    const stranger = await visitor.evaluate(() =>
+      fetch("/api/suivi", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: "{}",
+      }).then((r) => r.status),
+    );
+    if (stranger !== 403) throw Error("Suivi ouvert sans commande");
     if (await visitor.getByText("Soupe de test").count())
       throw Error("Plat publié sans validation");
     await visitor.getByText("4 000 F CFA").waitFor();
@@ -327,6 +338,19 @@ const PASSWORD = "motdepasse-test";
         .first()
         .textContent();
       const id = title.match(/#\w+/)[0];
+      if (first) {
+        await fakePush(client);
+        const follow = client.getByRole("switch", { name: /Me prévenir/ });
+        await follow.click();
+        await client
+          .getByRole("switch", { name: "Notifications activées" })
+          .waitFor();
+        await client.shot("suivi", false);
+        await client.getByRole("switch").click();
+        await follow.waitFor();
+        await client.goto(BASE + "/#commandes", { waitUntil: "networkidle" });
+        await client.getByText(/Commande reçue · #/).waitFor();
+      }
       const card = (p) => p.getByRole("article").filter({ hasText: id });
       await card(kitchen).getByText("+22670000009").waitFor();
       if (await card(kitchen).getByText("Portail bleu").count())

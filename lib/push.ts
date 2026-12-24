@@ -5,7 +5,14 @@ import { hash } from "./accounts";
 import { money, zoneOf, type TrackedOrder } from "./core";
 import { query } from "./db";
 import type { Status } from "./flow";
-export type Notice = { title: string; body: string; tag: string; url: string };
+export type Notice = {
+  title: string;
+  body: string;
+  tag: string;
+  url: string;
+  // Reste affichée jusqu'au toucher : réservé au personnel.
+  urgent?: boolean;
+};
 // Seuls les services des navigateurs sont appelés, jamais une adresse libre.
 const services =
   /^(fcm\.googleapis\.com|([a-z0-9-]+\.)+(push\.services\.mozilla\.com|push\.apple\.com|notify\.windows\.com)|updates\.push\.services\.mozilla\.com|web\.push\.apple\.com)$/;
@@ -88,9 +95,10 @@ async function deliver(devices: Row[], notice: Notice, send?: Deliver) {
       } catch (e) {
         const code = (e as { statusCode?: number }).statusCode;
         if (code === 404 || code === 410)
-          await query("DELETE FROM push_devices WHERE endpoint=$1", [
-            String(d.endpoint),
-          ]);
+          for (const table of ["push_devices", "client_devices"])
+            await query(`DELETE FROM ${table} WHERE endpoint=$1`, [
+              String(d.endpoint),
+            ]);
         else console.error("Notification non envoyée", code ?? "réseau");
         return 0;
       }
@@ -177,7 +185,7 @@ export async function announce(
   );
   const [title, body] = message;
   const to = (url: string, list: Row[]) =>
-    deliver(list, { title, body, tag: order.id, url }, send);
+    deliver(list, { title, body, tag: order.id, url, urgent: true }, send);
   const [a, b] = await Promise.all([
     to(
       "/admin#commandes",
@@ -189,4 +197,50 @@ export async function announce(
     ),
   ]);
   return a + b;
+}
+// Suivi d'une commande par son client, sur les appareils où il l'a demandé.
+export async function follow(owner: string, s: PushSubscription) {
+  await query(
+    `INSERT INTO client_devices(endpoint,owner,keys,created) VALUES($1,$2,$3,$4)
+     ON CONFLICT(endpoint) DO UPDATE SET owner=excluded.owner,keys=excluded.keys,created=excluded.created`,
+    [s.endpoint, owner, JSON.stringify(s.keys), Date.now()],
+  );
+}
+export const unfollow = (owner: string, endpoint: string) =>
+  query("DELETE FROM client_devices WHERE endpoint=$1 AND owner=$2", [
+    endpoint,
+    owner,
+  ]);
+export async function tellClient(
+  { order, owner }: { order: TrackedOrder; owner: string },
+  status: Status,
+  send?: Deliver,
+) {
+  const shop = order.restaurantName;
+  const messages: Partial<Record<Status, [string, string]>> = {
+    acceptee: ["Commande acceptée", `${shop} prépare votre commande.`],
+    en_route: [
+      "Votre commande arrive",
+      `Le livreur est parti de ${shop}. Préparez ${money(order.total)}.`,
+    ],
+    livree: ["Commande livrée", `Bon appétit ! Donnez votre avis sur ${shop}.`],
+    refusee: ["Commande refusée", `${shop} ne peut pas la préparer.`],
+    annulee: ["Commande annulée", `Votre commande ${shop} a été annulée.`],
+  };
+  const message = messages[status];
+  if (!message) return 0;
+  const devices = await query(
+    "SELECT endpoint,keys FROM client_devices WHERE owner=$1",
+    [owner],
+  );
+  return deliver(
+    devices,
+    {
+      title: message[0],
+      body: message[1],
+      tag: "suivi-" + order.id,
+      url: "/#commandes",
+    },
+    send,
+  );
 }

@@ -36,6 +36,7 @@ import {
 import { current, isActive, labels, nextMoves } from "../lib/flow";
 import { api, reason, usePolling } from "./client";
 import AccountBox, { useAccount } from "./account";
+import { Follow } from "./alerts";
 import Picture from "./picture";
 import { ReviewForm, ReviewList, Stars } from "./reviews";
 import Timeline from "./timeline";
@@ -105,6 +106,17 @@ export default function Home({
     else modal.current?.close();
     warn("");
   }, [panel]);
+  // Une notification de suivi ouvre directement les commandes.
+  useEffect(() => {
+    const read = () => {
+      if (location.hash !== "#commandes") return;
+      history.replaceState(null, "", location.pathname);
+      show("Mes commandes");
+    };
+    read();
+    addEventListener("hashchange", read);
+    return () => removeEventListener("hashchange", read);
+  }, []);
   const tracking = panel === "Mes commandes" || panel === "Notifications";
   const { refresh, offline } = usePolling(tracking, list);
   async function cancel(id: string) {
@@ -740,6 +752,7 @@ export default function Home({
             </button>
           </>
         )}
+        {tracking && orders.length > 0 && <Follow />}
         {tracking &&
           (orders.length ? (
             orders.map((o) => (

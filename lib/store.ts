@@ -80,10 +80,16 @@ export async function purge(now = Date.now()) {
     [now - RETENTION_DAYS * DAY],
   );
   await query("DELETE FROM rate_limits WHERE expires<$1", [now]);
+  // Le lien est renouvelé à chaque visite, comme le cookie de 30 jours.
+  await query("DELETE FROM client_devices WHERE created<$1", [now - 30 * DAY]);
 }
 // À la connexion d'un client, les commandes du navigateur rejoignent son compte.
 export async function adoptOrders(guest: string, account: string) {
-  await query("UPDATE orders SET owner=$1 WHERE owner=$2", [account, guest]);
+  for (const table of ["orders", "client_devices"])
+    await query(`UPDATE ${table} SET owner=$1 WHERE owner=$2`, [
+      account,
+      guest,
+    ]);
 }
 async function select(where: string, params: (string | number)[], end: string) {
   const [rows, steps] = await Promise.all([

@@ -74,6 +74,13 @@ export default async function Infos() {
               navigateur pendant 30 jours. Votre panier, vos favoris et vos
               coordonnées de livraison sont aussi conservés sur votre appareil.
             </p>
+            <p>
+              Si vous activez les notifications de suivi, l’adresse technique de
+              votre navigateur est gardée jusqu’à leur désactivation, ou 30
+              jours après votre dernière consultation de vos commandes. Les
+              messages passent par le service de votre navigateur (Google,
+              Apple, Mozilla ou Microsoft) sous forme chiffrée.
+            </p>
           </section>
         </div>
       </Shell>
