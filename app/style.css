@@ -1311,3 +1311,6 @@ dialog .notice {
 .kitchen h3 + .tabs {
   margin-top: 0.8rem;
 }
+.kitchen > .tabs:first-child {
+  margin-top: 1.2rem;
+}

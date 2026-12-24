@@ -2,9 +2,9 @@
 import { useRef } from "react";
 import { money } from "../../lib/core";
 import type { Earnings } from "../../lib/earnings";
-import { usePages } from "../admin/pager";
 import { usePeriod } from "../admin/period";
 import { Figures } from "../admin/statistics";
+import Payments from "./payments";
 // Ventes, commission et versements du restaurant connecté.
 export default function Mine() {
   const { data, period } = usePeriod<Earnings>("7 jours", "restaurant"),
@@ -13,41 +13,18 @@ export default function Mine() {
   if (data) last.current = data;
   return (
     <>
-      {last.current && <Payments data={last.current} />}
+      {last.current && (
+        <Payments
+          title="Versements de Yami"
+          due="Dû depuis le début"
+          paid="Déjà versé"
+          left="À recevoir"
+          data={last.current}
+        />
+      )}
       <h3>Par période</h3>
       {period}
       {data && <Sales data={data} />}
-    </>
-  );
-}
-function Payments({ data }: { data: Earnings }) {
-  const { shown, pager } = usePages(data.payments, "Pages de versements");
-  return (
-    <>
-      <h3>Versements de Yami</h3>
-      <div className="totals">
-        <div>
-          Dû depuis le début
-          <span>{money(data.due)}</span>
-        </div>
-        <div>
-          Déjà versé
-          <span>{money(data.paid)}</span>
-        </div>
-        <div>
-          À recevoir
-          <span>{money(data.due - data.paid)}</span>
-        </div>
-      </div>
-      {shown.map((p) => (
-        <article key={p.at}>
-          <div className="row">
-            <div>{new Date(p.at).toLocaleString("fr-FR")}</div>
-            <strong>{money(p.amount)}</strong>
-          </div>
-        </article>
-      ))}
-      {pager}
     </>
   );
 }

@@ -25,6 +25,7 @@ import Dishes from "../admin/dishes";
 import Hours from "../hours";
 import { usePages } from "../admin/pager";
 import Mine from "./earnings";
+import MyRounds from "./rounds";
 import Alerts from "../alerts";
 import Shell from "../shell";
 export default function Pro() {
@@ -41,6 +42,8 @@ export default function Pro() {
         </>
       ) : me.role === "kitchen" ? (
         <Kitchen key={me.phone} me={me} setMe={setMe} />
+      ) : me.role === "courier" ? (
+        <Courier key={me.phone} me={me} setMe={setMe} />
       ) : (
         <>
           <AccountBox me={me} onChange={setMe} />
@@ -67,28 +70,72 @@ const tabs = {
   chiffres: "Mes chiffres",
   compte: "Mon compte",
 };
-type Tab = keyof typeof tabs;
-type Data = Catalog & { requests: DishRequest[] };
-// Espace d'un restaurant. L'onglet actif est dans l'adresse.
-function Kitchen({ me, setMe }: { me: Me; setMe: (me: Me | null) => void }) {
-  const [data, setData] = useState<Data>(),
-    [tab, pick] = useState<Tab>("commandes");
-  const { send, busy, warn, alert } = useSend("/api/manage");
-  const load = () =>
-    api(undefined, "GET", "/api/manage")
-      .then(setData)
-      .catch(() => warn("Données indisponibles. Rechargez la page."));
+// L'onglet actif est dans l'adresse ; moved prévient d'un changement.
+function useTab<T extends Record<string, string>>(tabs: T, moved?: () => void) {
+  const [tab, pick] = useState<keyof T>("commandes");
   useEffect(() => {
     const read = () => {
       const name = location.hash.slice(1);
-      pick(Object.hasOwn(tabs, name) ? (name as Tab) : "commandes");
-      warn("");
-      load();
+      pick(Object.hasOwn(tabs, name) ? name : "commandes");
+      moved?.();
     };
     read();
     addEventListener("hashchange", read);
     return () => removeEventListener("hashchange", read);
   }, []);
+  const bar = (
+    <div className="tabs">
+      {Object.entries(tabs).map(([key, name]) => (
+        <a
+          key={key}
+          href={"#" + key}
+          className={tab === key ? "active" : ""}
+          aria-current={tab === key ? "page" : undefined}
+        >
+          {name}
+        </a>
+      ))}
+    </div>
+  );
+  return [tab, bar] as const;
+}
+const courierTabs = {
+  commandes: "Courses",
+  chiffres: "Mes chiffres",
+  compte: "Mon compte",
+};
+function Courier({ me, setMe }: { me: Me; setMe: (me: Me | null) => void }) {
+  const [tab, bar] = useTab(courierTabs);
+  return (
+    <div className="kitchen">
+      {bar}
+      {/* Reste active dans les autres onglets pour sonner aux courses. */}
+      <div hidden={tab !== "commandes"}>
+        <Board me={me} />
+      </div>
+      {tab === "chiffres" && <MyRounds />}
+      {tab === "compte" && (
+        <>
+          <AccountBox me={me} onChange={setMe} />
+          <PasswordForm />
+        </>
+      )}
+    </div>
+  );
+}
+type Data = Catalog & { requests: DishRequest[] };
+// Espace d'un restaurant.
+function Kitchen({ me, setMe }: { me: Me; setMe: (me: Me | null) => void }) {
+  const [data, setData] = useState<Data>();
+  const { send, busy, warn, alert } = useSend("/api/manage");
+  const load = () =>
+    api(undefined, "GET", "/api/manage")
+      .then(setData)
+      .catch(() => warn("Données indisponibles. Rechargez la page."));
+  const [tab, bar] = useTab(tabs, () => {
+    warn("");
+    load();
+  });
   const run = async (body: object) => {
     const result = await send(body);
     if (result) await load();
@@ -113,18 +160,7 @@ function Kitchen({ me, setMe }: { me: Me; setMe: (me: Me | null) => void }) {
           </button>
         </div>
       )}
-      <div className="tabs">
-        {Object.entries(tabs).map(([key, name]) => (
-          <a
-            key={key}
-            href={"#" + key}
-            className={tab === key ? "active" : ""}
-            aria-current={tab === key ? "page" : undefined}
-          >
-            {name}
-          </a>
-        ))}
-      </div>
+      {bar}
       {alert}
       {/* Reste active dans les autres onglets pour sonner aux commandes. */}
       <div hidden={tab !== "commandes"}>

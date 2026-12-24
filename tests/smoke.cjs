@@ -566,6 +566,24 @@ const PASSWORD = "motdepasse-test";
       );
       if (status !== 403) throw Error("Comptes de Yami ouverts au restaurant");
     }
+    // Le livreur voit ses courses et ce qu'il doit encore remettre.
+    const rounds = await login("70000002", rider);
+    await rounds.getByRole("link", { name: "Mes chiffres" }).click();
+    await rounds.getByText("300 F CFA", { exact: true }).waitFor();
+    await rounds.getByText("Courses livrées").waitFor();
+    if ((await rounds.getByRole("article").count()) !== 2)
+      throw Error("Courses du livreur incomplètes");
+    if (await rounds.getByText("+22670000009").count())
+      throw Error("Client visible après la livraison");
+    await rounds.getByText(/le détail/).click();
+    await fits("chiffres du livreur", rounds);
+    await rounds.shot("rounds");
+    const denied = await rounds.evaluate(() =>
+      fetch("/api/report?du=2026-01-01&au=2026-01-02&vue=restaurant").then(
+        (r) => r.status,
+      ),
+    );
+    if (denied !== 403) throw Error("Comptes ouverts au livreur");
     if (await holder.getByLabel("Montant").isVisible())
       throw Error("Formulaire de remise resté ouvert");
     await admin.getByText("300 F CFA", { exact: true }).first().waitFor();
