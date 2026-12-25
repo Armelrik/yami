@@ -177,7 +177,12 @@ function Kitchen({ me, setMe }: { me: Me; setMe: (me: Me | null) => void }) {
       {shop && (
         <fieldset disabled={busy}>
           {tab === "carte" && (
-            <Share id={shop.id} name={shop.name} label="Partager ma carte" />
+            <Share
+              id={shop.id}
+              name={shop.name}
+              label="Partager ma carte"
+              poster
+            />
           )}
           {tab === "carte" && (
             <Dishes

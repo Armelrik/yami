@@ -1,15 +1,17 @@
 "use client";
-import { Share2 } from "lucide-react";
+import { QrCode, Share2 } from "lucide-react";
 import { useState } from "react";
 // Ouvre le partage du téléphone (WhatsApp…) ; sinon copie le lien.
 export default function Share({
   id,
   name,
   label = "Partager",
+  poster = false,
 }: {
   id: string;
   name: string;
   label?: string;
+  poster?: boolean;
 }) {
   const [message, say] = useState("");
   async function share() {
@@ -38,6 +40,11 @@ export default function Share({
       <button type="button" className="ghost" onClick={share}>
         <Share2 /> {label}
       </button>
+      {poster && (
+        <a className="ghost" href={"/affiche/" + id}>
+          <QrCode /> Affichette
+        </a>
+      )}
       {message && <p role="status">{message}</p>}
     </div>
   );

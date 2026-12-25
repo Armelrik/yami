@@ -135,7 +135,12 @@ export function ShopPage({
             done={() => confirmSave(true)}
           />
           {saved && <p role="status">Fiche enregistrée.</p>}
-          <Share id={shop.id} name={shop.name} label="Partager sa page" />
+          <Share
+            id={shop.id}
+            name={shop.name}
+            label="Partager sa page"
+            poster
+          />
           <button
             className="ghost"
             onClick={async () => {

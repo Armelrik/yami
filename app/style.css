@@ -1315,10 +1315,12 @@ dialog .notice {
   margin-top: 1.2rem;
 }
 .share .ghost {
+  text-decoration: none;
+  font-weight: 850;
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
-  margin: 0.8rem 0;
+  margin: 0.8rem 0.6rem 0.8rem 0;
 }
 .shop .share .ghost {
   border-color: #fff5df;

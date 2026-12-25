@@ -123,6 +123,12 @@ const PASSWORD = "motdepasse-test";
       throw Error("Lien partagé incorrect");
     await fits("partage", pizza);
     await pizza.shot("partage", false);
+    const poster = await open("/affiche/7");
+    await poster.getByRole("img", { name: "QR code" }).waitFor();
+    await fits("affichette", poster);
+    await poster.tap("Quatre petites");
+    if ((await poster.locator(".poster").count()) !== 4)
+      throw Error("Planche d'affichettes incomplète");
     await pizza.tap("Ajouter Pizza margherita");
     const choose = pizza.getByRole("dialog");
     await choose.getByText("Ajouter · 3 500 F CFA").waitFor();
