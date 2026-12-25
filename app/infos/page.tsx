@@ -1,6 +1,6 @@
 import { getSettings } from "../../lib/catalog";
 import { getLoyalty } from "../../lib/loyalty";
-import { money, promoLabel } from "../../lib/core";
+import { deliveryFee, feeRange, money, promoLabel } from "../../lib/core";
 import { RETENTION_DAYS } from "../../lib/store";
 import Footer from "../footer";
 import Shell from "../shell";
@@ -8,6 +8,7 @@ export const dynamic = "force-dynamic";
 export const metadata = { title: "Informations • Yami" };
 export default async function Infos() {
   const [s, loyalty] = await Promise.all([getSettings(), getLoyalty()]);
+  const [near, far] = feeRange(s);
   return (
     <>
       <Shell title="Informations">
@@ -26,11 +27,22 @@ export default async function Infos() {
               restaurant.
             </p>
             <p>
-              Livraison : {money(s.delivery)}. Service : {money(s.service)}. Le
-              total est affiché avant validation et se règle en espèces au
-              livreur.
+              Livraison :{" "}
+              {near < far
+                ? `de ${money(near)} à ${money(far)} selon le quartier`
+                : money(near)}
+              . Service : {money(s.service)}. Le total est affiché avant
+              validation et se règle en espèces au livreur.
             </p>
-            <p>Quartiers livrés : {s.zones.join(", ")}.</p>
+            <p>
+              Quartiers livrés :{" "}
+              {s.zones
+                .map((z) =>
+                  near < far ? `${z} (${money(deliveryFee(s, z))})` : z,
+                )
+                .join(", ")}
+              .
+            </p>
             <p>
               Suivez l’avancement dans « Mes commandes », depuis le navigateur
               utilisé pour commander. L’annulation est possible tant que le

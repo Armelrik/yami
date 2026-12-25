@@ -168,7 +168,6 @@ export function Options({
             ...(part === "livraison" && {
               delivery: Number(f.delivery),
               service: Number(f.service),
-              zones: String(f.zones).split("\n"),
             }),
             action: "settings",
           })),
@@ -181,14 +180,10 @@ export function Options({
           {field("delivery", "Frais de livraison (F CFA)", "number")}
           {field("service", "Frais de service (F CFA)", "number")}
           {field("eta", "Délai annoncé, par exemple 30 à 45 min")}
-          Quartiers livrés, un par ligne
-          <textarea
-            name="zones"
-            aria-label="Quartiers"
-            rows={7}
-            required
-            defaultValue={s.zones.join("\n")}
-          />
+          <p>
+            Ces frais valent partout, sauf exception :{" "}
+            <a href="#reglages/quartiers">prix par quartier</a>.
+          </p>
         </>
       ) : (
         <>

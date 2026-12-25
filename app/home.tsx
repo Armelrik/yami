@@ -23,6 +23,8 @@ import {
   quote,
   money,
   normalize,
+  deliveryFee,
+  feeRange,
   promoLabel,
   ratingLabel,
   shopStatus,
@@ -88,7 +90,8 @@ export default function Home({
   const [me, setMe, sms] = useAccount();
   const modal = useRef<HTMLDialogElement>(null),
     input = useRef<HTMLInputElement>(null);
-  const bill = quote(cart, catalog),
+  const bill = quote(cart, catalog, [], address[0]),
+    [near, far] = feeRange(settings),
     shop = restaurants.find((r) => r.id === bill.lines[0]?.restaurant),
     dish = dishes.find((d) => d.id === selected);
   // Heure retenue : celle choisie si elle reste possible, sinon au plus tôt.
@@ -437,6 +440,11 @@ export default function Home({
             onChange={(e) => setPromo(e.target.value)}
           />
           {totals(bill)}
+          {!address[0] && near < far && (
+            <small>
+              Livraison de {money(near)} à {money(far)} selon le quartier.
+            </small>
+          )}
           {promo.trim() ? (
             <small>Réduction calculée à l’étape suivante.</small>
           ) : (
@@ -784,7 +792,10 @@ export default function Home({
                 Choisir
               </option>
               {settings.zones.map((z) => (
-                <option key={z}>{z}</option>
+                <option key={z} value={z}>
+                  {z}
+                  {near < far && " · " + money(deliveryFee(settings, z))}
+                </option>
               ))}
             </select>
             Point de repère

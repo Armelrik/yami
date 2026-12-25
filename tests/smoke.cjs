@@ -187,6 +187,20 @@ const PASSWORD = "motdepasse-test";
     await pizza.tap("Panier (2)");
     await choose.getByText("Pizza margherita · Grande, Olives").waitFor();
     // Le serveur refuse un choix obligatoire absent ou inventé.
+    const outside = await pizza.evaluate(() =>
+      fetch("/api/orders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          cart: { 1: 1 },
+          customer: "Test",
+          phone: "70000007",
+          address: "Ailleurs · Portail",
+        }),
+      }).then(async (x) => (await x.json()).error),
+    );
+    if (!/ne livrons plus ce quartier/.test(outside))
+      throw Error("Quartier non livré accepté");
     for (const key of ["30", "30|Taille=Offerte"]) {
       const status = await pizza.evaluate(
         (k) =>
@@ -261,10 +275,37 @@ const PASSWORD = "motdepasse-test";
     await admin.tap("Enregistrer");
     await admin.getByText("Réglages enregistrés.").waitFor();
     await admin.go("Réglages", "Livraison");
-    await admin.getByLabel("Frais de livraison (F CFA)").fill("700");
+    await admin.getByLabel("Frais de livraison (F CFA)").fill("600");
     await admin.tap("Enregistrer");
     await admin.getByText("Réglages enregistrés.").waitFor();
     await admin.shot("livraison");
+    // Koulouba a son prix, 700 F ; les autres suivent les 600 F généraux.
+    await admin.go("Réglages", "Quartiers");
+    const zone = (name) =>
+      admin.getByRole("article").filter({
+        has: admin.getByText(name, { exact: true }),
+      });
+    await zone("Koulouba").getByText("Modifier").click();
+    await admin.getByLabel("Frais pour Koulouba").fill("700");
+    await zone("Koulouba").getByText("Enregistrer le prix").click();
+    await zone("Koulouba").getByText("Prix propre").waitFor();
+    await admin.getByText("Ajouter un quartier", { exact: true }).click();
+    for (const name of ["Karpala", "karpala"]) {
+      await admin.getByLabel("Nom du quartier").fill(name);
+      await admin.getByLabel("Frais du nouveau quartier").fill("1500");
+      await admin.tap("Ajouter le quartier");
+      await zone("Karpala").getByText("1 500 F CFA").waitFor();
+    }
+    await admin.getByText("Ce quartier est déjà dans la liste.").waitFor();
+    const size0 = admin.viewportSize();
+    await admin.shot("quartiers");
+    await admin.setViewportSize({ width: 390, height: 844 });
+    await fits("quartiers");
+    await admin.shot("quartiers390");
+    await admin.setViewportSize(size0);
+    await zone("Dassasgho").getByText("Modifier").click();
+    await zone("Dassasgho").getByText("Retirer ce quartier").click();
+    await zone("Dassasgho").waitFor({ state: "detached" });
     await admin.go("Restaurants");
     await admin.getByRole("link", { name: /^Le Maquis/ }).click();
     await admin.tap("Ajouter un plat");
@@ -520,6 +561,11 @@ const PASSWORD = "motdepasse-test";
       await client.getByLabel("Sans oignons").check();
       await client.tap(/^Ajouter · 1 500/);
       if (width < 900) await client.tap("Panier");
+      await client
+        .getByText("Livraison de 600 F CFA à 1 500 F CFA selon le quartier.")
+        .filter({ visible: true })
+        .first()
+        .waitFor();
       await client.tap("Commander");
       await client.getByLabel("Votre nom").fill("Client Test");
       await client.getByLabel("Téléphone").fill("70 00 00 09");

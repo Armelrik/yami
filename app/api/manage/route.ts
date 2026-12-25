@@ -6,6 +6,7 @@ import {
   saveFeatured,
   saveImage,
   saveRestaurant,
+  getSettings,
   saveSettings,
   setAvailable,
   setDemo,
@@ -26,6 +27,7 @@ import {
 } from "../../../lib/accounts";
 import { can } from "../../../lib/access";
 import {
+  normalize,
   categories,
   parseCode,
   parseHours,
@@ -291,30 +293,56 @@ export async function POST(req: Request) {
       await archive(input.kind, input.id);
       return ok;
     case "settings": {
-      const zones = (Array.isArray(input.zones) ? input.zones : [])
-        .map((z: unknown) => text(z, 60)?.replaceAll(" · ", " "))
-        .filter(Boolean);
       const delivery = amount(input.delivery, 0),
         service = amount(input.service, 0);
       if (delivery === null || service === null)
         return fail(400, "Frais invalides.");
-      if (!zones.length || zones.length > 100)
-        return fail(400, "Indiquez au moins un quartier.");
       const phone = input.phone ? parsePhone(input.phone) : "";
       if (phone === null) return fail(400, "Téléphone de contact invalide.");
       const email = text(input.email, 120) ?? "";
       if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
         return fail(400, "E-mail de contact invalide.");
+      const { zones, fees } = await getSettings();
       await saveSettings({
         delivery,
         service,
         zones,
+        fees,
         phone,
         email,
         eta: text(input.eta, 40) ?? "",
         editor: text(input.editor, 120) ?? "",
         address: text(input.address, 200) ?? "",
       });
+      return ok;
+    }
+    case "zone": {
+      const settings = await getSettings(),
+        { zones, fees } = settings;
+      const name = text(input.name, 60)?.replaceAll(" · ", " "),
+        fee = input.fee === null ? undefined : amount(input.fee, 0);
+      if (!name) return fail(400, "Indiquez le nom du quartier.");
+      if (fee === null) return fail(400, "Frais invalides.");
+      if (input.add) {
+        if (zones.some((z) => normalize(z) === normalize(name)))
+          return fail(409, "Ce quartier est déjà dans la liste.");
+        if (zones.length >= 100) return fail(400, "100 quartiers au maximum.");
+      } else if (!zones.includes(name))
+        return fail(404, "Quartier introuvable.");
+      const { [name]: _, ...others } = fees;
+      await saveSettings({
+        ...settings,
+        zones: input.add ? [...zones, name] : zones,
+        fees: fee === undefined ? others : { ...others, [name]: fee },
+      });
+      return ok;
+    }
+    case "zone-remove": {
+      const settings = await getSettings(),
+        zones = settings.zones.filter((z) => z !== input.name);
+      if (!zones.length) return fail(400, "Gardez au moins un quartier.");
+      const { [String(input.name)]: _, ...fees } = settings.fees;
+      await saveSettings({ ...settings, zones, fees });
       return ok;
     }
     case "staff": {

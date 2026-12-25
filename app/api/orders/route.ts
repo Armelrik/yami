@@ -128,9 +128,16 @@ export async function POST(req: Request) {
   )
     return fail(429, "Trop de demandes. Réessayez dans une heure.");
   const catalog = await getCatalog();
+  // Le quartier fixe le prix : il doit faire partie de ceux livrés.
+  const zone = address.split(" · ")[0];
+  if (!catalog.settings.zones.includes(zone))
+    return fail(
+      409,
+      "Nous ne livrons plus ce quartier. Choisissez-en un autre.",
+    );
   let bill: ReturnType<typeof quote>;
   try {
-    bill = quote(input.cart, catalog);
+    bill = quote(input.cart, catalog, [], zone);
     if (!bill.lines.length) throw Error();
   } catch {
     return fail(409, "Un plat n’est plus disponible. Actualisez la page.");
@@ -159,11 +166,11 @@ export async function POST(req: Request) {
   if (promo) {
     const offer = await checkPromo(promo, phone, bill.subtotal);
     if (typeof offer === "string") return fail(409, offer);
-    bill = quote(input.cart, catalog, [offer]);
+    bill = quote(input.cart, catalog, [offer], zone);
   }
   // L'avantage fidélité ne se cumule pas : avec un code, il reste disponible.
   const gift = promo ? null : await progress(client.id);
-  if (gift?.ready) bill = quote(input.cart, catalog, [benefit(gift)]);
+  if (gift?.ready) bill = quote(input.cart, catalog, [benefit(gift)], zone);
   const order = {
     ...bill,
     promo,

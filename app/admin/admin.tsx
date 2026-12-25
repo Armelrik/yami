@@ -36,6 +36,7 @@ import History from "./orders";
 import { Options, Staff } from "./settings";
 import { ShopList, ShopPage } from "./shops";
 import Validate from "./validate";
+import Zones from "./zones";
 export type Data = Catalog & {
   staff: (Me & { id: string; name: string })[];
   trials: number;
@@ -78,6 +79,7 @@ const menu = {
     icon: Gear,
     tabs: {
       livraison: "Livraison",
+      quartiers: "Quartiers",
       contact: "Contact",
       equipe: "Équipe",
       compte: "Mon compte",
@@ -249,6 +251,9 @@ function Panel({ me, setMe }: { me: Me; setMe: (me: Me | null) => void }) {
                 loyalty={data.loyalty}
                 run={run}
               />
+            )}
+            {tab === "quartiers" && (
+              <Zones settings={data.settings} run={run} />
             )}
             {tab === "equipe" && <Staff data={data} run={run} />}
             {(tab === "livraison" || tab === "contact") && (

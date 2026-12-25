@@ -5,10 +5,11 @@ import {
   type Catalog,
   type Dish,
   type Restaurant,
+  type Settings,
 } from "./core";
 import { query } from "./db";
 import { samples } from "./launch";
-export async function getSettings() {
+export async function getSettings(): Promise<Settings> {
   const [row] = await query("SELECT payload FROM settings WHERE id=1");
   return { ...defaults, ...(row ? JSON.parse(String(row.payload)) : {}) };
 }

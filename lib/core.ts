@@ -42,6 +42,8 @@ export type Settings = {
   service: number;
   eta: string;
   zones: string[];
+  // Prix propre à un quartier ; absent, les frais généraux s'appliquent.
+  fees: Record<string, number>;
   editor: string;
   phone: string;
   email: string;
@@ -59,10 +61,19 @@ export const defaults: Settings = {
     "Gounghin",
     "Dassasgho",
   ],
+  fees: {},
   editor: "",
   phone: "",
   email: "",
   address: "",
+};
+export const ownFee = ({ fees }: Settings, zone?: string) =>
+  zone !== undefined && Object.hasOwn(fees, zone) ? fees[zone] : undefined;
+export const deliveryFee = (s: Settings, zone?: string) =>
+  ownFee(s, zone) ?? s.delivery;
+export const feeRange = (s: Settings) => {
+  const all = s.zones.map((z) => deliveryFee(s, z));
+  return [Math.min(...all), Math.max(...all)];
 };
 export type Catalog = {
   restaurants: Restaurant[];
@@ -150,7 +161,12 @@ export const promoLabel = ({ kind, value }: Pick<Promo, "kind" | "value">) =>
       : "Livraison offerte";
 export const ratingLabel = ({ rating, reviews }: Restaurant) =>
   `★ ${rating.toLocaleString("fr-FR", { maximumFractionDigits: 1 })} (${reviews} avis)`;
-export function quote(cart: Cart, catalog: Catalog, benefits: Benefit[] = []) {
+export function quote(
+  cart: Cart,
+  catalog: Catalog,
+  benefits: Benefit[] = [],
+  zone?: string,
+) {
   const entries = Object.entries(cart);
   if (entries.length > 50) throw Error("Panier trop long");
   const lines = entries.map(([id, count]) => {
@@ -174,7 +190,7 @@ export function quote(cart: Cart, catalog: Catalog, benefits: Benefit[] = []) {
   );
   const delivery =
       subtotal && !offers.some((b) => b.freeDelivery)
-        ? catalog.settings.delivery
+        ? deliveryFee(catalog.settings, zone)
         : 0,
     service = subtotal ? catalog.settings.service : 0;
   return {
