@@ -659,6 +659,52 @@ const PASSWORD = "motdepasse-test";
       .first()
       .waitFor();
     await admin.shot("historique");
+    await admin.go("Commandes", "Clients");
+    await admin.getByLabel("Rechercher un client").fill("koulouba");
+    await admin
+      .getByText(/Dernière le/)
+      .first()
+      .waitFor();
+    await admin
+      .getByRole("link", { name: /^Appeler/ })
+      .first()
+      .waitFor();
+    await fits("clients", admin);
+    await admin.shot("clients");
+    // Douze clients simulés : pages de dix, habitués et absents.
+    const size = admin.viewportSize();
+    await admin.setViewportSize({ width: 390, height: 844 });
+    await admin.route("**/api/report?vue=clients", (r) =>
+      r.fulfill({
+        json: Array.from({ length: 12 }, (_, i) => ({
+          phone: "+226700011" + (10 + i),
+          name: "Client " + (i + 1),
+          area: "Koulouba",
+          delivered: i % 4,
+          failed: i % 2,
+          spent: 6900 * (i % 4),
+          last: Date.now() - i * 4 * 86400000,
+          shop: "Le Maquis",
+        })),
+      }),
+    );
+    await admin.go("Commandes", "Historique");
+    await admin.go("Commandes", "Clients");
+    await admin.getByText("Page 1 sur 2").waitFor();
+    await fits("clients");
+    await admin.shot("clients390");
+    await admin.tap("Suivant");
+    await admin.getByText("Client 12", { exact: true }).waitFor();
+    await admin.tap("Habitués (3)");
+    await admin.tap("Absents (4)");
+    await admin.getByLabel("Rechercher un client").fill("70 00 11 20");
+    await admin.getByText("Client 11", { exact: true }).waitFor();
+    await admin.unroute("**/api/report?vue=clients");
+    await admin.setViewportSize(size);
+    for (const p of [kitchen, await open("/", 390)]) {
+      const r = await p.request.get(BASE + "/api/report?vue=clients");
+      if (r.status() !== 403) throw Error("Clients visibles hors admin");
+    }
     await admin.go("Finances");
     await admin.getByText("Commandes livrées").waitFor();
     // 2 000 F avec le code, puis 2 300 F sans : un seul livreur les détient.
@@ -716,6 +762,8 @@ const PASSWORD = "motdepasse-test";
     }
     // Le livreur voit ses courses et ce qu'il doit encore remettre.
     const rounds = await login("70000002", rider);
+    const list = await rounds.request.get(BASE + "/api/report?vue=clients");
+    if (list.status() !== 403) throw Error("Clients visibles par un livreur");
     await rounds.getByRole("link", { name: "Mes chiffres" }).click();
     await rounds.getByText("300 F CFA", { exact: true }).waitFor();
     await rounds.getByText("Courses livrées").waitFor();

@@ -24,6 +24,7 @@ import Accounting from "./accounting";
 import Statistics from "./statistics";
 import Balances from "./balances";
 import Commissions from "./commissions";
+import Customers from "./customers";
 import Featured from "./featured";
 import type { Send } from "./forms";
 import { Promos, Reviews, type AdminReview } from "./offers";
@@ -50,7 +51,7 @@ const menu = {
   commandes: {
     name: "Commandes",
     icon: ClipboardList,
-    tabs: { encours: "En cours", historique: "Historique" },
+    tabs: { encours: "En cours", historique: "Historique", clients: "Clients" },
   },
   restaurants: {
     name: "Restaurants",
@@ -205,6 +206,7 @@ function Panel({ me, setMe }: { me: Me; setMe: (me: Me | null) => void }) {
           </>
         )}
         {tab === "historique" && <History />}
+        {tab === "clients" && <Customers />}
         {tab === "comptes" && <Accounting />}
         {tab === "soldes" && <Balances />}
         {tab === "statistiques" && <Statistics />}

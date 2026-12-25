@@ -1,4 +1,5 @@
 import { can } from "../../../lib/access";
+import { customers } from "../../../lib/customers";
 import { currentAccount } from "../../../lib/identity";
 import { parseDay, report } from "../../../lib/reports";
 import { earnings } from "../../../lib/earnings";
@@ -11,6 +12,12 @@ export async function GET(req: Request) {
     from = parseDay(params.get("du")),
     to = parseDay(params.get("au"));
   if (!me) return new Response(null, { status: 403 });
+  if (view === "clients")
+    return can(me, "admin")
+      ? Response.json(await customers(), {
+          headers: { "Cache-Control": "private, no-store" },
+        })
+      : new Response(null, { status: 403 });
   // Le restaurant ou le livreur vient du compte connecté, jamais de l'adresse.
   const read =
     me.role === "kitchen" && me.restaurant && view === "restaurant"
