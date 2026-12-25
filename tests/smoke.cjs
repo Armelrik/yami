@@ -13,6 +13,15 @@ const PASSWORD = "motdepasse-test";
       const context = await b.newContext({ viewport: { width, height: 900 } });
       const p = await context.newPage();
       p.setDefaultTimeout(8000);
+      // Le client revient sans cesse sur son écran : le suivi est immédiat. Le
+      // personnel garde l'actualisation normale, toutes les cinq secondes.
+      if (path.startsWith("/restaurant") || path === "/")
+        await p.addInitScript(() =>
+          setInterval(
+            () => document.dispatchEvent(new Event("visibilitychange")),
+            1200,
+          ),
+        );
       p.on("pageerror", (e) => {
         throw e;
       });
@@ -402,8 +411,59 @@ const PASSWORD = "motdepasse-test";
     await kitchen.shot("horaires");
     const early = await open("/restaurant/1");
     await early.getByText("Ouvre à " + at(2)).waitFor();
-    if (await early.getByRole("button", { name: "Ajouter Poulet" }).isEnabled())
-      throw Error("Commande possible hors horaires");
+    // Avant l'ouverture, seule une livraison plus tard dans la journée est
+    // proposée ; en fin de soirée, plus rien.
+    const day = (h) => new Date(Date.now() + h * 3600000).getUTCDate();
+    const later = day(0) === day(3.6);
+    if (
+      (await early
+        .getByRole("button", { name: "Ajouter Poulet" })
+        .isEnabled()) !== later
+    )
+      throw Error("Commande hors horaires incorrecte");
+    if (later) {
+      await early.tap("Ajouter Poulet");
+      await early.tap(/^Ajouter · /);
+      await early.tap("Panier");
+      await early.getByRole("dialog").getByText("Où livrer ?").click();
+      await early.getByLabel("Votre nom").fill("Client Midi");
+      await early.getByLabel("Téléphone").fill("70 00 00 07");
+      await early.getByLabel("Quartier").selectOption("Koulouba");
+      await early.getByLabel("Point de repère").fill("Bureau");
+      await early.tap("Valider l’adresse");
+      const box = early.getByRole("dialog"),
+        when = box.getByLabel("Heure de livraison");
+      if (await when.getByText("dès que possible").count())
+        throw Error("Livraison immédiate proposée avant l’ouverture");
+      await early.shot("plus-tard", false);
+      await box.getByText("Commander", { exact: true }).click();
+      await box.getByText(/^Livraison aujourd’hui vers \d\d:\d\d$/).waitFor();
+      await early.tap("Valider la commande");
+      await box.getByText(/^Livraison vers \d\d:\d\d$/).waitFor();
+      await fits("plus tard", early);
+      await kitchen.getByRole("link", { name: "Commandes" }).click();
+      await kitchen.getByRole("button", { name: /^Accepter pour/ }).waitFor();
+      if (await kitchen.getByLabel(/^Accepter, prête dans/).count())
+        throw Error("Délai proposé pour une commande planifiée");
+      await kitchen.shot("planifiee");
+      await kitchen.tap(/^Accepter pour/);
+      await kitchen.getByText(/à commencer vers \d\d:\d\d/).waitFor();
+      await kitchen.shot("planifiee-acceptee");
+      await box.getByText(/^Acceptée · #/).waitFor();
+      await early.shot("suivi-plus-tard", false);
+      const status = await admin.evaluate(async () => {
+        const list = await fetch("/api/orders?vue=pro").then((r) => r.json());
+        const id = list.find((o) => o.customer === "Client Midi").id;
+        const r = await fetch("/api/orders", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ id, status: "annulee" }),
+        });
+        return r.status;
+      });
+      if (status !== 200) throw Error("Annulation d’une commande planifiée");
+      await kitchen.getByRole("link", { name: "Horaires" }).click();
+    } else console.log("trop tard pour tester la commande planifiée");
     const refused = await early.evaluate(() =>
       fetch("/api/orders", {
         method: "POST",
@@ -744,7 +804,9 @@ const PASSWORD = "motdepasse-test";
     await fits("effacer");
     await admin.shot("effacer");
     await erase.click();
-    await admin.getByText("Commandes d’essai effacées : 2.").waitFor();
+    await admin
+      .getByText(`Commandes d’essai effacées : ${later ? 3 : 2}.`)
+      .waitFor();
     if (await erase.count()) throw Error("Essais encore présents");
     await admin.goto(BASE + "/admin#finances/soldes");
     await admin.getByText("Soldes").first().waitFor();

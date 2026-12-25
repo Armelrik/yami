@@ -48,11 +48,15 @@ export function usePolling<T>(
   useEffect(() => {
     if (!active) return;
     refresh();
-    const timer = setInterval(() => {
+    const visit = () => {
       if (!document.hidden) refresh();
-    }, 5000);
+    };
+    const timer = setInterval(visit, 5000);
+    // De retour sur l'écran, on n'attend pas le prochain passage.
+    document.addEventListener("visibilitychange", visit);
     return () => {
       clearInterval(timer);
+      document.removeEventListener("visibilitychange", visit);
       latest.current++;
     };
   }, [active, refresh]);

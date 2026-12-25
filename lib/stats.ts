@@ -44,9 +44,10 @@ export async function stats(
       lost++;
       continue;
     }
-    // Ouagadougou est à l'heure UTC.
-    hours[new Date(Number(row.confirmed)).getUTCHours()]++;
     const o: Order = JSON.parse(String(row.payload));
+    // Ouagadougou est à l'heure UTC. Une commande pour plus tard compte à
+    // l'heure de sa livraison, et pas dans le temps de préparation.
+    hours[new Date(o.wanted ?? Number(row.confirmed)).getUTCHours()]++;
     // Un plat reste un seul plat, quels que soient sa taille et ses suppléments.
     for (const l of o.lines) {
       const id = dishOf(l.id);
@@ -62,7 +63,7 @@ export async function stats(
     }
     const start = when("acceptee"),
       end = when("prete");
-    if (start === undefined || end === undefined) continue;
+    if (start === undefined || end === undefined || o.wanted) continue;
     const id = String(row.restaurant),
       shop = shops.get(id) ?? { name: String(row.name), times: [] };
     shop.times.push(end - start);

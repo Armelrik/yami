@@ -24,6 +24,7 @@ import {
   moves,
   type Status,
 } from "../../../lib/flow";
+import { bookable, readyFor, validSlot } from "../../../lib/later";
 import { clientIp, currentAccount, guestId } from "../../../lib/identity";
 const uuid = /^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
 const isJson = (req: Request) =>
@@ -108,7 +109,22 @@ export async function POST(req: Request) {
   const shop = catalog.restaurants.find(
     (r) => r.id === bill.lines[0].restaurant,
   )!;
-  if (!shop.open) return fail(409, shop.name + " est fermé pour le moment.");
+  const wanted = input.wanted || undefined;
+  if (wanted) {
+    if (!shop.enabled)
+      return fail(409, shop.name + " est fermé pour le moment.");
+    if (!validSlot(shop.hours, wanted))
+      return fail(
+        409,
+        "Cette heure n’est plus possible. Choisissez-en une autre.",
+      );
+  } else if (!shop.open)
+    return fail(
+      409,
+      bookable(shop)
+        ? shop.name + " n’est pas encore ouvert. Choisissez une heure."
+        : shop.name + " est fermé pour le moment.",
+    );
   const promo = input.promo ? parseCode(input.promo) : undefined;
   if (promo === null) return fail(400, "Ce code promo n’est pas valable.");
   if (promo) {
@@ -120,6 +136,7 @@ export async function POST(req: Request) {
     ...bill,
     promo,
     note: note || undefined,
+    wanted,
     restaurantName: shop.name,
     id: crypto.randomUUID(),
     time: Date.now(),
@@ -141,7 +158,7 @@ async function delay(
   if (!found) return new Response(null, { status: 404 });
   if (!account || !can(account, "prepare", found))
     return new Response(null, { status: 403 });
-  const ready = postponed(found.order.events);
+  const ready = postponed(found.order.events, Date.now(), found.order.wanted);
   if (!ready) return fail(409, "Le délai ne peut plus être allongé.");
   if (!(await postpone(id, later as number, ready)))
     return new Response(null, { status: 409 });
@@ -185,14 +202,18 @@ export async function PATCH(req: Request) {
       : client;
   if (!can(actor, move.action, found))
     return new Response(null, { status: 403 });
-  const now = Date.now();
+  const now = Date.now(),
+    { wanted } = found.order;
   if (
     !allowed(actor.role, current(found.order.events), status) ||
     (move.action === "take" && !(await takeDelivery(input.id, actor.id))) ||
     !(await advance(input.id, found.order.events.length + 1, {
       status,
       at: now,
-      ready: minutes && now + minutes * 60000,
+      ready:
+        status === "acceptee" && wanted
+          ? readyFor(wanted, now)
+          : minutes && now + minutes * 60000,
     }))
   )
     return new Response(null, { status: 409 });

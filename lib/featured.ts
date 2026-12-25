@@ -1,4 +1,5 @@
 import type { Catalog, Dish } from "./core";
+import { bookable } from "./later";
 export const MAX_FEATURED = 6;
 // Choix reçu de l'administration : des plats de la carte, sans doublon.
 export function parseFeatured(value: unknown, dishes: Pick<Dish, "id">[]) {
@@ -19,6 +20,7 @@ export function featuredDishes({
     (id) => dishes.find((d) => d.id === id) ?? [],
   );
   const ready = (d: Dish) =>
-    d.available && !!restaurants.find((r) => r.id === d.restaurant)?.open;
+    d.available &&
+    restaurants.some((r) => r.id === d.restaurant && (r.open || bookable(r)));
   return dishes.some(ready) ? chosen.filter(ready) : chosen;
 }

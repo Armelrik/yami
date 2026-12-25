@@ -20,6 +20,11 @@ export default async function Infos() {
               repas.
             </p>
             <p>
+              Livraison dès que possible, ou à l’heure choisie dans le panier
+              pour la journée. Vous pouvez aussi commander avant l’ouverture du
+              restaurant.
+            </p>
+            <p>
               Livraison : {money(s.delivery)}. Service : {money(s.service)}. Le
               total est affiché avant validation et se règle en espèces au
               livreur.

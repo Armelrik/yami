@@ -202,6 +202,8 @@ export type Order = ReturnType<typeof quote> & {
   phone: string;
   address: string;
   time: number;
+  // Livraison demandée pour plus tard ; sans elle, dès que possible.
+  wanted?: number;
   promo?: string;
   // Précision du client pour la cuisine : « sans piment ».
   note?: string;

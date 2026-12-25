@@ -4,13 +4,14 @@ import { money, type Catalog, type TrackedOrder } from "../../lib/core";
 import {
   current,
   isActive,
-  labels,
   nextMoves,
   type Status,
   delays,
+  hour,
   postponed,
   readyText,
 } from "../../lib/flow";
+import { startAt, stateLabel, waits } from "../../lib/later";
 import AccountBox, {
   PasswordForm,
   StaffLogin,
@@ -225,15 +226,22 @@ export function Board({ me }: { me: Me }) {
       const status = current(o.events);
       return isActive(status) && nextMoves(status, me.role).length;
     })
-    .sort((a, b) => a.time - b.time);
+    .sort((a, b) => startAt(a) - startAt(b));
   const { shown, pager } = usePages(todo, "Pages de commandes");
   // Signale les commandes arrivées depuis le dernier passage.
   const known = useRef<Set<string>>(undefined);
   useEffect(() => {
     if (!orders) return;
-    const ids = todo.map((o) => o.id);
-    if (known.current && ids.some((id) => !known.current!.has(id))) beep();
-    known.current = new Set([...(known.current ?? []), ...ids]);
+    // Une commande pour plus tard sonne aussi quand il faut la commencer.
+    const ids = todo.map((o) => o.id),
+      signals = [
+        ...ids,
+        ...todo
+          .filter((o) => startAt(o) > o.time && !waits(o))
+          .map((o) => o.id + " début"),
+      ];
+    if (known.current && signals.some((s) => !known.current!.has(s))) beep();
+    known.current = new Set([...(known.current ?? []), ...signals]);
     document.title =
       (ids.length ? `(${ids.length}) ` : "") +
       (me.role === "admin" ? "Administration" : "Espace pro") +
@@ -272,7 +280,7 @@ export function Board({ me }: { me: Me }) {
       {shown.map((o) => (
         <article key={o.id}>
           <strong>
-            {labels[current(o.events)]} · #{o.id.slice(0, 6)}
+            {stateLabel(o)} · #{o.id.slice(0, 6)}
           </strong>
           <small>
             {new Date(o.time).toLocaleString("fr-FR")} · {o.restaurantName}
@@ -282,6 +290,12 @@ export function Board({ me }: { me: Me }) {
               {l.count} × {l.name}
             </div>
           ))}
+          {o.wanted && (
+            <p className="notice">
+              Livraison vers {hour(o.wanted)}
+              {waits(o) && ` · à commencer vers ${hour(startAt(o))}`}
+            </p>
+          )}
           {isTrial(o) && (
             <p className="notice">
               Commande d’essai : rien à préparer ni à livrer.
@@ -314,7 +328,7 @@ export function Board({ me }: { me: Me }) {
           {readyText(o.events) && (
             <p className="notice">À finir {readyText(o.events)}</p>
           )}
-          {postponed(o.events) && (
+          {!waits(o) && postponed(o.events, Date.now(), o.wanted) && (
             <button
               className="ghost"
               style={{ marginTop: "0.8rem" }}
@@ -326,7 +340,18 @@ export function Board({ me }: { me: Me }) {
               Ajouter 10 minutes
             </button>
           )}
-          {current(o.events) === "recue" && (
+          {current(o.events) === "recue" && o.wanted && (
+            <div className="actions">
+              <button
+                className="cta"
+                disabled={busy}
+                onClick={() => move(o.id, "acceptee")}
+              >
+                Accepter pour {hour(o.wanted)}
+              </button>
+            </div>
+          )}
+          {current(o.events) === "recue" && !o.wanted && (
             <>
               <p>Accepter, commande prête dans :</p>
               <div className="actions">

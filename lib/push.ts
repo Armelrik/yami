@@ -4,7 +4,7 @@ import type { Account } from "./accounts";
 import { hash } from "./accounts";
 import { money, zoneOf, type Rider, type TrackedOrder } from "./core";
 import { query } from "./db";
-import { readyText, type Status } from "./flow";
+import { hour, readyText, type Status } from "./flow";
 export type Notice = {
   title: string;
   body: string;
@@ -160,10 +160,11 @@ export async function announce(
   send?: Deliver,
 ) {
   const shop = order.restaurantName,
-    number = "#" + order.id.slice(0, 6);
+    number = "#" + order.id.slice(0, 6),
+    when = order.wanted ? ` · pour ${hour(order.wanted)}` : "";
   const messages: Partial<Record<Status, [string, string]>> = {
-    recue: ["Nouvelle commande", `${shop} · ${money(order.total)}`],
-    prete: ["Commande à livrer", `${shop} → ${zoneOf(order.address)}`],
+    recue: ["Nouvelle commande", `${shop} · ${money(order.total)}${when}`],
+    prete: ["Commande à livrer", `${shop} → ${zoneOf(order.address)}${when}`],
     refusee: ["Commande refusée", `${shop} · ${number}`],
     annulee: ["Commande annulée", `${shop} · ${number}`],
   };
@@ -229,7 +230,9 @@ export async function tellClient(
     ],
     acceptee: [
       "Commande acceptée",
-      `${shop} prépare votre commande.${ready && ` Elle sera prête ${ready}.`}`,
+      order.wanted
+        ? `${shop} vous livrera vers ${hour(order.wanted)}.`
+        : `${shop} prépare votre commande.${ready && ` Elle sera prête ${ready}.`}`,
     ],
     en_route: [
       "Votre commande arrive",

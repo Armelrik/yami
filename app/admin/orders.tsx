@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { money, normalize, type TrackedOrder } from "../../lib/core";
-import { current, isActive, labels } from "../../lib/flow";
+import { current, hour, isActive, labels } from "../../lib/flow";
 import { usePolling } from "../client";
 import { usePages } from "./pager";
 // Commandes closes : livrées, refusées ou annulées.
@@ -43,6 +43,7 @@ export default function History() {
           </summary>
           <p>
             {new Date(o.time).toLocaleString("fr-FR")} · {o.restaurantName}
+            {o.wanted && " · pour " + hour(o.wanted)}
             <br />
             {o.lines.map((l) => `${l.count} × ${l.name}`).join(", ")}
             <br />

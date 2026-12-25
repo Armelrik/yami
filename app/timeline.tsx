@@ -11,21 +11,30 @@ export default function Timeline({ order }: { order: TrackedOrder }) {
     ? path.slice(path.indexOf(last) + 1)
     : [];
   return (
-    <ol className="timeline">
-      {done.map((e) => (
-        <li
-          key={e.status}
-          className="done"
-          aria-current={e.status === last ? "step" : undefined}
-        >
-          {labels[e.status]} <time>{hour(e.at)}</time>
-        </li>
-      ))}
-      {upcoming.map((s) => (
-        <li key={s}>
-          {labels[s]} {s === "prete" && <time>{readyText(order.events)}</time>}
-        </li>
-      ))}
-    </ol>
+    <>
+      {order.wanted && upcoming.length > 0 && (
+        <p>Livraison vers {hour(order.wanted)}</p>
+      )}
+      <ol className="timeline">
+        {done.map((e) => (
+          <li
+            key={e.status}
+            className="done"
+            aria-current={e.status === last ? "step" : undefined}
+          >
+            {e.status === "acceptee" && order.wanted
+              ? "Acceptée"
+              : labels[e.status]}{" "}
+            <time>{hour(e.at)}</time>
+          </li>
+        ))}
+        {upcoming.map((s) => (
+          <li key={s}>
+            {labels[s]}{" "}
+            {s === "prete" && <time>{readyText(order.events)}</time>}
+          </li>
+        ))}
+      </ol>
+    </>
   );
 }

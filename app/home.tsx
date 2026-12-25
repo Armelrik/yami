@@ -35,12 +35,13 @@ import {
   type TrackedOrder,
 } from "../lib/core";
 import { isSample, isTrial } from "../lib/launch";
-import { current, isActive, labels, nextMoves } from "../lib/flow";
+import { current, hour, isActive, nextMoves } from "../lib/flow";
 import { api, reason, usePolling } from "./client";
 import AccountBox, { useAccount } from "./account";
 import { Follow } from "./alerts";
 import { dishOf, startPrice } from "../lib/options";
 import DishOrder from "./dish";
+import { bookable, slots, stateLabel } from "../lib/later";
 import Share from "./share";
 import { featuredDishes } from "../lib/featured";
 import Picture from "./picture";
@@ -77,6 +78,7 @@ export default function Home({
     [orders, list] = useState<TrackedOrder[]>([]),
     [promo, setPromo] = useState(""),
     [note, setNote] = useState(""),
+    [later, plan] = useState(0),
     [draft, setDraft] = useState<Order>(),
     [error, warn] = useState(""),
     [busy, wait] = useState(false),
@@ -87,6 +89,9 @@ export default function Home({
   const bill = quote(cart, catalog),
     shop = restaurants.find((r) => r.id === bill.lines[0]?.restaurant),
     dish = dishes.find((d) => d.id === selected);
+  // Heure retenue : celle choisie si elle reste possible, sinon au plus tôt.
+  const times = shop?.enabled ? slots(shop.hours) : [];
+  const wanted = times.includes(later) ? later : shop?.open ? 0 : times[0] || 0;
   const complete = !!(address[0] && address[1] && contact[0] && contact[1]);
   useEffect(() => {
     try {
@@ -187,6 +192,7 @@ export default function Home({
         setCart({});
         setPromo("");
         setNote("");
+        plan(0);
         show("Mes commandes");
       } else {
         if (!complete) {
@@ -201,6 +207,7 @@ export default function Home({
             phone: contact[1],
             promo: promo.trim(),
             note: note.trim(),
+            wanted,
           }),
         );
         show("Confirmer la commande");
@@ -215,7 +222,14 @@ export default function Home({
     }
   }
   const nameOf = (id: string) => restaurants.find((r) => r.id === id)?.name;
-  const isOpen = (id: string) => restaurants.find((r) => r.id === id)?.open;
+  // Ouvert, ou commandable dès maintenant pour plus tard dans la journée.
+  const isOpen = (id: string) =>
+    restaurants.some((r) => r.id === id && (r.open || bookable(r)));
+  const opening = (id: string) => {
+    const r = restaurants.find((x) => x.id === id);
+    // Sur sa propre page, l'heure d'ouverture est déjà affichée en haut.
+    return !r || r.open || (page && isOpen(id)) ? "" : " · " + shopStatus(r);
+  };
   const listed = dishes
     .filter((d) => !page || d.restaurant === page.id)
     .sort(
@@ -256,7 +270,7 @@ export default function Home({
         <strong>{d.name}</strong>
         <small>
           {page ? categories[d.category] : nameOf(d.restaurant)}
-          {!isOpen(d.restaurant) ? " · Fermé" : !d.available && " · Épuisé"}
+          {opening(d.restaurant) || (!d.available && " · Épuisé")}
         </small>
         <b>
           {startPrice(d).varies && "Dès "}
@@ -379,6 +393,21 @@ export default function Home({
             value={note}
             onChange={(e) => setNote(e.target.value)}
           />
+          {times.length > 0 && (
+            <select
+              className="promo note"
+              aria-label="Heure de livraison"
+              value={wanted}
+              onChange={(e) => plan(Number(e.target.value))}
+            >
+              {shop.open && <option value={0}>Livrer dès que possible</option>}
+              {times.map((at) => (
+                <option key={at} value={at}>
+                  Livrer aujourd’hui vers {hour(at)}
+                </option>
+              ))}
+            </select>
+          )}
           <input
             className="promo"
             aria-label="Code promo"
@@ -395,12 +424,12 @@ export default function Home({
           )}
           <button
             className="cta"
-            disabled={busy || !shop.open}
+            disabled={busy || (!shop.open && !wanted)}
             onClick={() => checkout()}
           >
-            {shop.open ? "Commander" : "Restaurant fermé"}
+            {shop.open || wanted ? "Commander" : "Restaurant fermé"}
           </button>
-          {settings.eta && (
+          {settings.eta && !wanted && (
             <small className="eta">
               <Clock />
               {settings.eta}
@@ -530,8 +559,9 @@ export default function Home({
           {page && isSample(page) && demo}
           {!page && !restaurants.some((r) => r.open) && (
             <p className="notice" role="status">
-              Nos restaurants sont fermés pour le moment. Parcourez la carte,
-              les commandes rouvriront bientôt.
+              {restaurants.some((r) => bookable(r))
+                ? "Nos restaurants ouvrent plus tard. Vous pouvez déjà commander pour aujourd’hui."
+                : "Nos restaurants sont fermés pour le moment. Parcourez la carte, les commandes rouvriront bientôt."}
             </p>
           )}
           {groups ? (
@@ -790,6 +820,9 @@ export default function Home({
             {draft.promo && !draft.discount && (
               <p>Code {draft.promo} : livraison offerte.</p>
             )}
+            {draft.wanted && (
+              <p>Livraison aujourd’hui vers {hour(draft.wanted)}</p>
+            )}
             {draft.note && <p>Précision : {draft.note}</p>}
             {isTrial(draft) ? (
               demo
@@ -817,7 +850,7 @@ export default function Home({
               <div key={o.id}>
                 <hr />
                 <strong>
-                  {labels[current(o.events)]} · #{o.id.slice(0, 6)}
+                  {stateLabel(o)} · #{o.id.slice(0, 6)}
                 </strong>
                 <p>
                   {new Date(o.time).toLocaleString("fr-FR")} · {money(o.total)}
