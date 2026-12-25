@@ -27,6 +27,7 @@ import { usePages } from "../admin/pager";
 import Mine from "./earnings";
 import MyRounds from "./rounds";
 import Alerts from "../alerts";
+import Share from "../share";
 import Shell from "../shell";
 export default function Pro() {
   const [me, setMe] = useAccount();
@@ -175,6 +176,9 @@ function Kitchen({ me, setMe }: { me: Me; setMe: (me: Me | null) => void }) {
       )}
       {shop && (
         <fieldset disabled={busy}>
+          {tab === "carte" && (
+            <Share id={shop.id} name={shop.name} label="Partager ma carte" />
+          )}
           {tab === "carte" && (
             <Dishes
               shop={shop}

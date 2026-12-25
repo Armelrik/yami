@@ -100,6 +100,29 @@ const PASSWORD = "motdepasse-test";
       .waitFor();
     await trial.shot("demo", false);
     const pizza = await open("/restaurant/7");
+    // Aperçu du lien dans WhatsApp : un JPEG léger, et le partage du téléphone.
+    const preview = await pizza
+      .locator('meta[property="og:image"]')
+      .getAttribute("content");
+    const picture = await pizza.request.get(
+      BASE + preview.replace(/^https?:\/\/[^/]+/, ""),
+    );
+    if (
+      picture.headers()["content-type"] !== "image/jpeg" ||
+      (await picture.body()).length > 300000
+    )
+      throw Error("Aperçu de partage incorrect");
+    await pizza.evaluate(() => {
+      navigator.share = async (data) => {
+        window.shared = data;
+      };
+    });
+    await pizza.tap("Partager");
+    const shared = await pizza.evaluate(() => window.shared);
+    if (shared?.url !== BASE + "/restaurant/7")
+      throw Error("Lien partagé incorrect");
+    await fits("partage", pizza);
+    await pizza.shot("partage", false);
     await pizza.tap("Ajouter Pizza margherita");
     const choose = pizza.getByRole("dialog");
     await choose.getByText("Ajouter · 3 500 F CFA").waitFor();

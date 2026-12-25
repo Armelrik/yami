@@ -41,6 +41,7 @@ import AccountBox, { useAccount } from "./account";
 import { Follow } from "./alerts";
 import { dishOf, startPrice } from "../lib/options";
 import DishOrder from "./dish";
+import Share from "./share";
 import Picture from "./picture";
 import { ReviewForm, ReviewList, Stars } from "./reviews";
 import Timeline from "./timeline";
@@ -472,6 +473,7 @@ export default function Home({
                   {shopStatus(page)}
                   {page.reviews > 0 && " · " + ratingLabel(page)}
                 </strong>
+                <Share id={page.id} name={page.name} />
               </div>
             </div>
           ) : (

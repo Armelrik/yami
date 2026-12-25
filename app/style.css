@@ -1314,3 +1314,14 @@ dialog .notice {
 .kitchen > .tabs:first-child {
   margin-top: 1.2rem;
 }
+.share .ghost {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.8rem 0;
+}
+.shop .share .ghost {
+  border-color: #fff5df;
+  color: #fff5df;
+  margin-bottom: 0;
+}

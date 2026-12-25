@@ -8,6 +8,7 @@ import {
 } from "../../lib/core";
 import { isSample } from "../../lib/launch";
 import Hours from "../hours";
+import Share from "../share";
 import Picture from "../picture";
 import type { Data } from "./admin";
 import Dishes from "./dishes";
@@ -134,6 +135,7 @@ export function ShopPage({
             done={() => confirmSave(true)}
           />
           {saved && <p role="status">Fiche enregistrée.</p>}
+          <Share id={shop.id} name={shop.name} label="Partager sa page" />
           <button
             className="ghost"
             onClick={async () => {

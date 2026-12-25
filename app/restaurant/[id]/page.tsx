@@ -14,9 +14,30 @@ const load = cache(async (id: string) => {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { shop } = await load((await params).id);
   if (!shop) return {};
+  const title = shop.name + " • Yami",
+    description =
+      shop.description ||
+      `Commandez chez ${shop.name}, livré chez vous à Ouagadougou.`;
+  // L'adresse change avec la photo : l'ancien aperçu n'est pas resservi.
+  const version = encodeURIComponent(shop.image.split("/").at(-1) ?? "");
   return {
-    title: shop.name + " • Yami",
-    description: shop.description || undefined,
+    title,
+    description,
+    openGraph: {
+      title,
+      description,
+      siteName: "Yami",
+      locale: "fr_FR",
+      type: "website",
+      url: "/restaurant/" + shop.id,
+      images: [
+        {
+          url: `/api/apercu/${shop.id}?v=${version}`,
+          width: 1200,
+          height: 630,
+        },
+      ],
+    },
   };
 }
 export default async function Page({ params }: Props) {
