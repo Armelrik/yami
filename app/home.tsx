@@ -42,6 +42,7 @@ import { Follow } from "./alerts";
 import { dishOf, startPrice } from "../lib/options";
 import DishOrder from "./dish";
 import Share from "./share";
+import { featuredDishes } from "../lib/featured";
 import Picture from "./picture";
 import { ReviewForm, ReviewList, Stars } from "./reviews";
 import Timeline from "./timeline";
@@ -230,12 +231,18 @@ export default function Home({
       ),
   );
   // Sans recherche ni catégorie, la carte est rangée par catégorie : complète
-  // chez un restaurant, limitée à trois catégories de trois plats à l'accueil.
-  const present = [...new Set(listed.map((d) => d.category))];
+  // chez un restaurant, limitée à neuf plats à l'accueil : ceux à la une, sans
+  // les répéter plus bas, puis des catégories de trois plats.
+  const top = page ? [] : featuredDishes(catalog);
+  const present = [
+    ...new Set(listed.filter((d) => !top.includes(d)).map((d) => d.category)),
+  ];
   const groups =
     !query.trim() &&
     !category &&
-    (page ? present.sort((a, b) => a - b) : present.slice(0, 3));
+    (page
+      ? present.sort((a, b) => a - b)
+      : present.slice(0, Math.floor((9 - top.length) / 3)));
   const card = (d: Dish) => (
     <article key={d.id}>
       <button
@@ -529,13 +536,21 @@ export default function Home({
           )}
           {groups ? (
             <div id="plats">
+              {top.length > 0 && (
+                <div>
+                  <h2>À la une</h2>
+                  <div className="grid strip">{top.map(card)}</div>
+                </div>
+              )}
               {groups.map((c) => {
-                const items = listed.filter((d) => d.category === c);
+                const items = listed.filter((d) => d.category === c),
+                  rest = items.filter((d) => !top.includes(d)),
+                  shown = page ? rest : rest.slice(0, 3);
                 return (
                   <div key={c}>
                     <div className="head">
                       <h2>{categories[c]}</h2>
-                      {!page && items.length > 3 && (
+                      {items.length > shown.length && (
                         <button
                           className="ghost"
                           aria-label={"Tout voir : " + categories[c]}
@@ -549,7 +564,7 @@ export default function Home({
                       )}
                     </div>
                     <div className={page ? "grid" : "grid strip"}>
-                      {(page ? items : items.slice(0, 3)).map(card)}
+                      {shown.map(card)}
                     </div>
                   </div>
                 );

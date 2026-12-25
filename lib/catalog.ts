@@ -12,8 +12,21 @@ export async function getSettings() {
   const [row] = await query("SELECT payload FROM settings WHERE id=1");
   return { ...defaults, ...(row ? JSON.parse(String(row.payload)) : {}) };
 }
+// Plats à la une : settings, ligne 5 (la 4 garde la paie des livreurs).
+const FEATURED = 5;
+async function getFeatured(): Promise<string[]> {
+  const [row] = await query("SELECT payload FROM settings WHERE id=$1", [
+    FEATURED,
+  ]);
+  return row ? JSON.parse(String(row.payload)) : [];
+}
+export const saveFeatured = (ids: string[]) =>
+  query(
+    "INSERT INTO settings(id,payload) VALUES($1,$2) ON CONFLICT(id) DO UPDATE SET payload=excluded.payload",
+    [FEATURED, JSON.stringify(ids)],
+  );
 export async function getCatalog(): Promise<Catalog> {
-  const [restaurants, dishes, settings, ratings] = await Promise.all([
+  const [restaurants, dishes, settings, ratings, featured] = await Promise.all([
     query(
       "SELECT id,name,image,zone,description,hours,is_open FROM restaurants WHERE archived=0 ORDER BY created,id",
     ),
@@ -24,6 +37,7 @@ export async function getCatalog(): Promise<Catalog> {
     query(
       "SELECT restaurant,avg(rating) AS rating,count(*) AS reviews FROM reviews GROUP BY restaurant",
     ),
+    getFeatured(),
   ]);
   const rated = (id: unknown) => ratings.find((x) => x.restaurant === id);
   return {
@@ -51,6 +65,7 @@ export async function getCatalog(): Promise<Catalog> {
       available: Number(d.available) === 1,
     })),
     settings,
+    featured: featured.filter((id) => dishes.some((d) => d.id === id)),
   };
 }
 export async function saveSettings(value: object) {

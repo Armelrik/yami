@@ -3,6 +3,7 @@ import {
   archive,
   getCatalog,
   saveDish,
+  saveFeatured,
   saveImage,
   saveRestaurant,
   saveSettings,
@@ -32,6 +33,7 @@ import {
 } from "../../../lib/core";
 import { countTrials, eraseTrials } from "../../../lib/trials";
 import { getPay, savePay } from "../../../lib/pay";
+import { MAX_FEATURED, parseFeatured } from "../../../lib/featured";
 import { parseOptions } from "../../../lib/options";
 import { currentAccount } from "../../../lib/identity";
 const fail = (status: number, error: string) =>
@@ -225,6 +227,16 @@ export async function POST(req: Request) {
         return fail(400, "Demande invalide.");
       await setDemo(input.value);
       return ok;
+    case "featured": {
+      const ids = parseFeatured(input.ids, dishes);
+      if (!ids)
+        return fail(
+          400,
+          `Choix invalide : ${MAX_FEATURED} plats de la carte au maximum.`,
+        );
+      await saveFeatured(ids);
+      return ok;
+    }
     case "pay": {
       const value = amount(input.value, 0);
       if (value === null) return fail(400, "Montant invalide.");

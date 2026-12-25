@@ -24,6 +24,7 @@ import Accounting from "./accounting";
 import Statistics from "./statistics";
 import Balances from "./balances";
 import Commissions from "./commissions";
+import Featured from "./featured";
 import type { Send } from "./forms";
 import { Promos, Reviews, type AdminReview } from "./offers";
 import Pay from "./pay";
@@ -63,7 +64,11 @@ const menu = {
       statistiques: "Statistiques",
     },
   },
-  promos: { name: "Promos", icon: Tag, tabs: { codes: "Codes promo" } },
+  promos: {
+    name: "Promos",
+    icon: Tag,
+    tabs: { codes: "Codes promo", une: "À la une" },
+  },
   reglages: {
     name: "Réglages",
     icon: Gear,
@@ -232,6 +237,7 @@ function Panel({ me, setMe }: { me: Me; setMe: (me: Me | null) => void }) {
             )}
             {tab === "commissions" && <Pay pay={data.pay} run={run} />}
             {tab === "codes" && <Promos promos={data.promos} run={run} />}
+            {tab === "une" && <Featured data={data} run={run} />}
             {tab === "equipe" && <Staff data={data} run={run} />}
             {(tab === "livraison" || tab === "contact") && (
               <Options

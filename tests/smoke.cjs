@@ -99,6 +99,33 @@ const PASSWORD = "motdepasse-test";
       .first()
       .waitFor();
     await trial.shot("demo", false);
+    // À la une : deux plats choisis, réordonnés, en tête de l'accueil.
+    await admin.go("Promos", "À la une");
+    for (const [find, dish] of [
+      ["karite", "Pizza margherita"],
+      ["maquis", "Poulet bicyclette"],
+    ]) {
+      await admin.getByLabel("Rechercher un plat").fill(find);
+      await admin.tap("Mettre à la une " + dish);
+      await admin.getByRole("button", { name: "Retirer " + dish }).waitFor();
+    }
+    await admin.tap("Monter Poulet bicyclette");
+    await admin.getByRole("button", { name: "Monter Pizza" }).waitFor();
+    await admin.setViewportSize({ width: 390, height: 800 });
+    await fits("à la une");
+    await admin.shot("une", false);
+    await admin.setViewportSize({ width: 1280, height: 900 });
+    const front = await open("/");
+    await front.getByRole("heading", { name: "À la une" }).waitFor();
+    const first = await front.locator("#plats article strong").allInnerTexts();
+    if (
+      first.slice(0, 2).join() !== "Poulet bicyclette,Pizza margherita" ||
+      first.lastIndexOf("Poulet bicyclette") > 0
+    )
+      throw Error("Plats à la une incorrects : " + first.join());
+    await fits("accueil à la une", front);
+    await front.shot("accueil-une", false);
+    await admin.go("Commandes");
     const pizza = await open("/restaurant/7");
     // Aperçu du lien dans WhatsApp : un JPEG léger, et le partage du téléphone.
     const preview = await pizza

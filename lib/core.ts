@@ -68,6 +68,8 @@ export type Catalog = {
   restaurants: Restaurant[];
   dishes: Dish[];
   settings: Settings;
+  // Plats mis en avant à l'accueil, dans l'ordre.
+  featured?: string[];
 };
 // Quantité par plat et par choix ; voir cartKey.
 export type Cart = Record<string, number>;
