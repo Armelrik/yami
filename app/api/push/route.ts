@@ -7,6 +7,7 @@ import {
   testDevice,
   unsubscribe,
 } from "../../../lib/push";
+import { canDelay, sendAt } from "../../../lib/queue";
 const fail = (status: number, error: string) =>
   Response.json({ error }, { status });
 async function staff() {
@@ -17,7 +18,8 @@ export async function GET() {
   if (!(await staff())) return new Response(null, { status: 403 });
   return Response.json({ key: (await pushKeys()).publicKey });
 }
-// { subscription } : enregistre l'appareil. { test: adresse } : envoi d'essai.
+// { subscription } : enregistre l'appareil. { test: adresse } : envoi d'essai,
+// une minute plus tard avec { delay: true }, par le même chemin que les rappels.
 export async function POST(req: Request) {
   if (!req.headers.get("content-type")?.startsWith("application/json"))
     return new Response(null, { status: 415 });
@@ -27,6 +29,20 @@ export async function POST(req: Request) {
   if (!(await underLimit("push:" + me.id, 60, 60)))
     return fail(429, "Trop d’essais. Réessayez dans une heure.");
   const input = await req.json().catch(() => null);
+  if (typeof input?.test === "string" && input.delay === true) {
+    if (!canDelay()) return fail(503, "Essai différé indisponible ici.");
+    try {
+      await sendAt(
+        Date.now() + 60000,
+        { kind: "essai", account: me.id, role: me.role, endpoint: input.test },
+        crypto.randomUUID(),
+      );
+    } catch (e) {
+      console.error("Essai non programmé", (e as Error).name);
+      return fail(502, "Essai impossible pour le moment. Réessayez.");
+    }
+    return Response.json({ ok: true });
+  }
   if (typeof input?.test === "string")
     return (await testDevice(me, input.test))
       ? Response.json({ ok: true })

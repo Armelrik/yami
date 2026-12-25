@@ -1,1 +1,9 @@
-{ "framework": "nextjs", "buildCommand": "npm run vercel-build" }
+{
+  "framework": "nextjs",
+  "buildCommand": "npm run vercel-build",
+  "functions": {
+    "app/api/rappels/route.ts": {
+      "experimentalTriggers": [{ "type": "queue/v2beta", "topic": "rappels" }]
+    }
+  }
+}

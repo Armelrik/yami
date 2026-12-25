@@ -25,6 +25,8 @@ import {
   type Status,
 } from "../../../lib/flow";
 import { bookable, readyFor, validSlot } from "../../../lib/later";
+import { sendAt } from "../../../lib/queue";
+import { nextReminder } from "../../../lib/reminders";
 import { clientIp, currentAccount, guestId } from "../../../lib/identity";
 const uuid = /^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
 const isJson = (req: Request) =>
@@ -49,6 +51,21 @@ const notify = (id: string, status: Status, actor?: string, byClient = false) =>
         ]);
     } catch {
       console.error("Notifications indisponibles");
+    }
+  });
+// Programme le rappel utile à cette étape : une panne ne bloque pas la commande.
+const plan = (id: string) =>
+  after(async () => {
+    try {
+      const found = await find(id);
+      if (!found) return;
+      const shop = (await getCatalog()).restaurants.find(
+        (r) => r.id === found.restaurant,
+      );
+      const next = nextReminder(found.order, shop?.hours ?? "");
+      if (next) await sendAt(next.at, { kind: next.kind, id }, next.kind + id);
+    } catch (e) {
+      console.error("Rappel non programmé", (e as Error).name);
     }
   });
 export async function GET(req: Request) {
@@ -76,7 +93,10 @@ export async function POST(req: Request) {
       );
     if (result === "ok") {
       await purge();
-      if (!known) notify(input.id, "recue");
+      if (!known) {
+        notify(input.id, "recue");
+        plan(input.id);
+      }
     }
     return Response.json({ ok: result === "ok" });
   }
@@ -218,5 +238,6 @@ export async function PATCH(req: Request) {
   )
     return new Response(null, { status: 409 });
   notify(input.id, status, account?.id, actor === client);
+  if (status === "acceptee") plan(input.id);
   return Response.json({ ok: true });
 }

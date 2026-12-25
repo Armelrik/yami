@@ -85,6 +85,13 @@ const PASSWORD = "motdepasse-test";
         };
       });
     };
+    // La route des rappels n'accepte que les messages de la file.
+    const forged = await fetch(BASE + "/api/rappels", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ kind: "attente", id: "x" }),
+    });
+    if (forged.ok) throw Error("Rappel accepté sans la file");
     const closed = await open("/");
     await fits("accueil", closed);
     await closed.getByText(/restaurants sont fermés/).waitFor();
@@ -401,8 +408,8 @@ const PASSWORD = "motdepasse-test";
     await kitchen.getByText("Fermé · Ouvrir aux commandes").click();
     await kitchen.getByText("Ouvert · Fermer").waitFor();
     // Une plage qui s'ouvre dans deux heures coupe les commandes, puis on la retire.
-    const at = (h) =>
-      new Date(Date.now() + h * 3600000).toISOString().slice(11, 16);
+    const start = Date.now();
+    const at = (h) => new Date(start + h * 3600000).toISOString().slice(11, 16);
     await kitchen.getByRole("link", { name: "Horaires" }).click();
     await kitchen.getByLabel("Ouvre à").fill(at(2));
     await kitchen.getByLabel("Ferme à").fill(at(4));
@@ -410,7 +417,7 @@ const PASSWORD = "motdepasse-test";
     await kitchen.getByText("Horaires enregistrés.").waitFor();
     await kitchen.shot("horaires");
     const early = await open("/restaurant/1");
-    await early.getByText("Ouvre à " + at(2)).waitFor();
+    await early.getByText("Ouvre à " + at(2), { exact: true }).waitFor();
     // Avant l'ouverture, seule une livraison plus tard dans la journée est
     // proposée ; en fin de soirée, plus rien.
     const day = (h) => new Date(Date.now() + h * 3600000).getUTCDate();

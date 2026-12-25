@@ -5,6 +5,7 @@ import { hash } from "./accounts";
 import { money, zoneOf, type Rider, type TrackedOrder } from "./core";
 import { query } from "./db";
 import { hour, readyText, type Status } from "./flow";
+import type { Reminder } from "./reminders";
 export type Notice = {
   title: string;
   body: string;
@@ -107,7 +108,7 @@ async function deliver(devices: Row[], notice: Notice, send?: Deliver) {
   return results.reduce<number>((a, b) => a + b, 0);
 }
 export async function testDevice(
-  account: Account,
+  account: { id: string; role: string },
   endpoint: string,
   send?: Deliver,
 ) {
@@ -197,6 +198,40 @@ export async function announce(
       devices.filter((d) => d.role !== "admin"),
     ),
   ]);
+  return a + b;
+}
+// Rappel au restaurant ; une commande sans réponse prévient aussi Yami.
+export async function remind(
+  { order, restaurant }: Found,
+  kind: Reminder,
+  send?: Deliver,
+) {
+  const devices = await query(
+    `SELECT p.endpoint,p.keys,a.role FROM push_devices p JOIN accounts a ON a.id=p.account_id
+     LEFT JOIN staff_access s ON s.account_id=a.id
+     WHERE (a.role='kitchen' AND s.restaurant_id=$1) OR (a.role='admin' AND $2=1)`,
+    [restaurant, Number(kind === "attente")],
+  );
+  const when = order.wanted ? ` · pour ${hour(order.wanted)}` : "",
+    number = "#" + order.id.slice(0, 6);
+  const notice = {
+    title:
+      kind === "attente"
+        ? "Une commande attend votre réponse"
+        : "À préparer maintenant",
+    body: `${order.restaurantName} · ${number}${when}`,
+    tag: order.id,
+    urgent: true,
+  };
+  const [a, b] = await Promise.all(
+    [true, false].map((admin) =>
+      deliver(
+        devices.filter((d) => (d.role === "admin") === admin),
+        { ...notice, url: admin ? "/admin#commandes" : "/pro#commandes" },
+        send,
+      ),
+    ),
+  );
   return a + b;
 }
 // Suivi d'une commande par son client, sur les appareils où il l'a demandé.

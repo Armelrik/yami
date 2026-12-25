@@ -35,9 +35,9 @@ async function register(url: string) {
     }));
   return s.toJSON();
 }
-export default function Alerts() {
+export default function Alerts({ role }: { role: string }) {
   const [state, set] = useState<State>(),
-    [tested, setTested] = useState(false);
+    [tested, setTested] = useState("");
   const { send, busy, warn, alert } = useSend("/api/push");
   useEffect(() => {
     if (!supported())
@@ -71,8 +71,18 @@ export default function Alerts() {
       if (!(await send({ endpoint: s.endpoint }, "DELETE"))) return;
       await s.unsubscribe();
     }
-    setTested(false);
+    setTested("");
     set("off");
+  }
+  async function test(delay: boolean) {
+    setTested("");
+    const s = await device();
+    if (await send({ test: s?.endpoint ?? "", delay }))
+      setTested(
+        delay
+          ? "Éteignez l’écran : l’essai arrive dans une minute."
+          : "Essai envoyé : il doit s’afficher dans un instant.",
+      );
   }
   if (!state) return null;
   return (
@@ -90,24 +100,24 @@ export default function Alerts() {
       )}
       {state === "on" && (
         <div className="actions">
-          <button
-            className="ghost"
-            disabled={busy}
-            onClick={async () => {
-              setTested(false);
-              const s = await device();
-              setTested(!!(await send({ test: s?.endpoint ?? "" })));
-            }}
-          >
+          <button className="ghost" disabled={busy} onClick={() => test(false)}>
             Tester
           </button>
           <button className="ghost" disabled={busy} onClick={disable}>
             Désactiver
           </button>
+          <button className="ghost" disabled={busy} onClick={() => test(true)}>
+            Tester écran éteint
+          </button>
         </div>
       )}
-      {tested && (
-        <p role="status">Essai envoyé : il doit s’afficher dans un instant.</p>
+      {tested && <p role="status">{tested}</p>}
+      {state === "on" && role !== "courier" && (
+        <p>
+          {role === "kitchen"
+            ? "Rappel si une commande attend votre réponse depuis 5 minutes, ou quand il est l’heure de la préparer."
+            : "Rappel si une commande reste sans réponse depuis 5 minutes."}
+        </p>
       )}
       {state === "blocked" && (
         <p>

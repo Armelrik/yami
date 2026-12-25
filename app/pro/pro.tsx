@@ -272,7 +272,7 @@ export function Board({ me }: { me: Me }) {
         Gardez cet écran affiché : il s’actualise toutes les 5 secondes et sonne
         à chaque nouvelle commande.
       </p>
-      <Alerts />
+      <Alerts role={me.role} />
       {error && <p role="alert">{error}</p>}
       {offline && (
         <p role="alert">Commandes indisponibles. Nouvel essai en cours.</p>

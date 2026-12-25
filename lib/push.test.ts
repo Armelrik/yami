@@ -148,6 +148,14 @@ test("notifications : bons destinataires, sans coordonnées, appareils périmés
   assert.equal(await who("refusee", cook.id), "admin");
   assert.equal(await who("annulee"), "admin,maquis");
   assert.equal(await who("annulee", admin.id, rider.id), "maquis,moto");
+  // Rappels : sans réponse, Yami est prévenu aussi ; pour cuisiner, non.
+  const reminded = async (kind: "attente" | "debut") => {
+    seen = [];
+    await p.remind({ order, restaurant: "1" }, kind, send);
+    return seen.sort().join();
+  };
+  assert.equal(await reminded("attente"), "admin,maquis");
+  assert.equal(await reminded("debut"), "maquis");
   assert.ok(texts.includes("Koulouba"));
   for (const secret of ["Secrète", "70999999", "Portail"])
     assert.ok(!texts.includes(secret), secret);
