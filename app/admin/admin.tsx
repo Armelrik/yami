@@ -27,6 +27,8 @@ import Commissions from "./commissions";
 import Featured from "./featured";
 import type { Send } from "./forms";
 import { Promos, Reviews, type AdminReview } from "./offers";
+import Loyalty from "./loyalty";
+import type { Loyalty as Rule } from "../../lib/loyalty";
 import Pay from "./pay";
 import Launch from "./launch";
 import History from "./orders";
@@ -37,6 +39,7 @@ export type Data = Catalog & {
   staff: (Me & { id: string; name: string })[];
   trials: number;
   pay: number;
+  loyalty: Rule & { used: number };
   promos: Promo[];
   reviews: AdminReview[];
   rates: Rates;
@@ -67,7 +70,7 @@ const menu = {
   promos: {
     name: "Promos",
     icon: Tag,
-    tabs: { codes: "Codes promo", une: "À la une" },
+    tabs: { codes: "Codes promo", une: "À la une", fidelite: "Fidélité" },
   },
   reglages: {
     name: "Réglages",
@@ -238,6 +241,13 @@ function Panel({ me, setMe }: { me: Me; setMe: (me: Me | null) => void }) {
             {tab === "commissions" && <Pay pay={data.pay} run={run} />}
             {tab === "codes" && <Promos promos={data.promos} run={run} />}
             {tab === "une" && <Featured data={data} run={run} />}
+            {tab === "fidelite" && (
+              <Loyalty
+                key={data.loyalty.every}
+                loyalty={data.loyalty}
+                run={run}
+              />
+            )}
             {tab === "equipe" && <Staff data={data} run={run} />}
             {(tab === "livraison" || tab === "contact") && (
               <Options

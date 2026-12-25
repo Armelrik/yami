@@ -23,6 +23,7 @@ import {
   quote,
   money,
   normalize,
+  promoLabel,
   ratingLabel,
   shopStatus,
   parsePhone,
@@ -34,6 +35,7 @@ import {
   type Review,
   type TrackedOrder,
 } from "../lib/core";
+import type { Progress } from "../lib/loyalty";
 import { isSample, isTrial } from "../lib/launch";
 import { current, hour, isActive, nextMoves } from "../lib/flow";
 import { api, reason, usePolling } from "./client";
@@ -132,6 +134,20 @@ export default function Home({
   }, []);
   const tracking = panel === "Mes commandes" || panel === "Notifications";
   const { refresh, offline } = usePolling(tracking, list);
+  // Avancement de la fidélité, relu à l'ouverture du panier et des commandes.
+  const [loyalty, setLoyalty] = useState<Progress | null>(null);
+  useEffect(() => {
+    if (panel !== "Mon panier" && panel !== "Mes commandes") return;
+    api(undefined, "GET", "/api/orders?vue=fidelite").then(
+      setLoyalty,
+      () => {},
+    );
+  }, [panel, orders.filter((o) => current(o.events) === "livree").length]);
+  const gift =
+    loyalty &&
+    (loyalty.kind === "delivery"
+      ? "la livraison offerte"
+      : promoLabel(loyalty) + " sur vos plats");
   async function cancel(id: string) {
     wait(true);
     warn("");
@@ -319,7 +335,9 @@ export default function Home({
           "Sous-total": b.subtotal,
           Livraison: b.delivery,
           Service: b.service,
-          ...(b.discount && { ["Code " + b.promo]: -b.discount }),
+          ...(b.discount && {
+            [b.promo ? "Code " + b.promo : "Fidélité"]: -b.discount,
+          }),
           Total: b.total,
         }).map(([label, n]) => (
           <div key={label}>
@@ -419,8 +437,12 @@ export default function Home({
             onChange={(e) => setPromo(e.target.value)}
           />
           {totals(bill)}
-          {promo.trim() && (
+          {promo.trim() ? (
             <small>Réduction calculée à l’étape suivante.</small>
+          ) : (
+            loyalty?.ready && (
+              <small>Fidélité : {gift} à l’étape suivante.</small>
+            )
           )}
           <button
             className="cta"
@@ -817,6 +839,9 @@ export default function Home({
               {draft.address}
             </p>
             {totals(draft)}
+            {draft.loyalty && !draft.discount && (
+              <p>Merci de votre fidélité : livraison offerte.</p>
+            )}
             {draft.promo && !draft.discount && (
               <p>Code {draft.promo} : livraison offerte.</p>
             )}
@@ -844,6 +869,13 @@ export default function Home({
           </>
         )}
         {tracking && orders.length > 0 && <Follow />}
+        {panel === "Mes commandes" && loyalty && (
+          <p className="notice">
+            {loyalty.ready
+              ? `Fidélité : vous avez ${gift} sur votre prochaine commande.`
+              : `Fidélité : ${loyalty.done} sur ${loyalty.every}. Encore ${loyalty.every - loyalty.done} commande${loyalty.every - loyalty.done > 1 ? "s livrées" : " livrée"} pour avoir ${gift}.`}
+          </p>
+        )}
         {tracking &&
           (orders.length ? (
             orders.map((o) => (

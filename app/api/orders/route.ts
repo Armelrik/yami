@@ -1,6 +1,7 @@
 import { after } from "next/server";
-import { parseCode, parsePhone, quote } from "../../../lib/core";
+import { benefit, parseCode, parsePhone, quote } from "../../../lib/core";
 import { can } from "../../../lib/access";
+import { progress } from "../../../lib/loyalty";
 import { getCatalog } from "../../../lib/catalog";
 import { underLimit } from "../../../lib/accounts";
 import { checkPromo } from "../../../lib/promos";
@@ -71,7 +72,10 @@ const plan = (id: string) =>
 export async function GET(req: Request) {
   const { account, client } = await identify();
   const headers = { "Cache-Control": "private, no-store" };
-  if (new URL(req.url).searchParams.get("vue") === "pro")
+  const view = new URL(req.url).searchParams.get("vue");
+  if (view === "fidelite")
+    return Response.json(await progress(client.id), { headers });
+  if (view === "pro")
     return account && account.role !== "client"
       ? Response.json(await staffQueue(account), { headers })
       : new Response(null, { status: 403 });
@@ -90,6 +94,11 @@ export async function POST(req: Request) {
       return fail(
         409,
         "Ce code promo vient d’être épuisé ou utilisé avec ce numéro. Revenez au panier.",
+      );
+    if (result === "loyalty")
+      return fail(
+        409,
+        "Votre avantage fidélité a déjà servi. Revenez au panier.",
       );
     if (result === "ok") {
       await purge();
@@ -152,9 +161,13 @@ export async function POST(req: Request) {
     if (typeof offer === "string") return fail(409, offer);
     bill = quote(input.cart, catalog, [offer]);
   }
+  // L'avantage fidélité ne se cumule pas : avec un code, il reste disponible.
+  const gift = promo ? null : await progress(client.id);
+  if (gift?.ready) bill = quote(input.cart, catalog, [benefit(gift)]);
   const order = {
     ...bill,
     promo,
+    loyalty: gift?.ready || undefined,
     note: note || undefined,
     wanted,
     restaurantName: shop.name,

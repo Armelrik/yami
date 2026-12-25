@@ -142,7 +142,7 @@ export const benefit =
           ? value
           : 0,
   });
-export const promoLabel = ({ kind, value }: Promo) =>
+export const promoLabel = ({ kind, value }: Pick<Promo, "kind" | "value">) =>
   kind === "percent"
     ? `−${value} %`
     : kind === "amount"
@@ -205,6 +205,8 @@ export type Order = ReturnType<typeof quote> & {
   // Livraison demandée pour plus tard ; sans elle, dès que possible.
   wanted?: number;
   promo?: string;
+  // Avantage fidélité appliqué à cette commande.
+  loyalty?: true;
   // Précision du client pour la cuisine : « sans piment ».
   note?: string;
 };

@@ -1,12 +1,13 @@
 import { getSettings } from "../../lib/catalog";
-import { money } from "../../lib/core";
+import { getLoyalty } from "../../lib/loyalty";
+import { money, promoLabel } from "../../lib/core";
 import { RETENTION_DAYS } from "../../lib/store";
 import Footer from "../footer";
 import Shell from "../shell";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Informations • Yami" };
 export default async function Infos() {
-  const s = await getSettings();
+  const [s, loyalty] = await Promise.all([getSettings(), getLoyalty()]);
   return (
     <>
       <Shell title="Informations">
@@ -40,6 +41,14 @@ export default async function Infos() {
               se saisit dans le panier. Après la livraison, vous pouvez noter le
               restaurant depuis « Mes commandes ».
             </p>
+            {loyalty.every > 0 && (
+              <p>
+                Fidélité : {loyalty.every} commande
+                {loyalty.every > 1 && "s"} livrée{loyalty.every > 1 && "s"}, et
+                la suivante bénéficie de l’avantage « {promoLabel(loyalty)} ».
+                Le compte suit l’appareil utilisé pour commander.
+              </p>
+            )}
           </section>
           <section id="mentions">
             <h2>Mentions légales</h2>

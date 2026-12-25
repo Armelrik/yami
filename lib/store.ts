@@ -3,6 +3,7 @@ import { current, type OrderEvent, type Status } from "./flow";
 import type { Account } from "./accounts";
 import { query } from "./db";
 import { commission } from "./commissions";
+import { progress } from "./loyalty";
 import { getPay } from "./pay";
 import { claimPromo, releasePromo } from "./promos";
 type Row = Record<string, unknown>;
@@ -31,7 +32,7 @@ const toOrder = (r: Row, steps: Row[]): TrackedOrder => ({
 export async function save(owner: string, o: Order) {
   const { id, customer, phone, address, note, time, ...payload } = o;
   await query(
-    "INSERT INTO orders(id,owner,restaurant,customer,phone,address,payload,created,commission,total,dishes,note) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)",
+    "INSERT INTO orders(id,owner,restaurant,customer,phone,address,payload,created,commission,total,dishes,note,loyalty) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)",
     [
       id,
       owner,
@@ -45,6 +46,7 @@ export async function save(owner: string, o: Order) {
       o.total,
       o.subtotal,
       note ?? "",
+      Number(!!o.loyalty),
     ],
   );
 }
@@ -53,10 +55,17 @@ export async function save(owner: string, o: Order) {
 export async function confirmOrder(owner: string, id: string) {
   const now = Date.now();
   const [order] = await query(
-    "SELECT phone,payload,confirmed FROM orders WHERE owner=$1 AND id=$2",
+    "SELECT phone,payload,confirmed,loyalty FROM orders WHERE owner=$1 AND id=$2",
     [owner, id],
   );
   if (!order) return "expired";
+  // L'avantage a pu servir sur une autre commande depuis ce devis.
+  if (
+    Number(order.loyalty) &&
+    !order.confirmed &&
+    !(await progress(owner))?.ready
+  )
+    return "loyalty";
   const { promo } = JSON.parse(String(order.payload));
   if (
     promo &&

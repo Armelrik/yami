@@ -57,6 +57,13 @@ export default function History() {
                 <a href={"tel:" + o.rider.phone}>{o.rider.phone}</a>
               </>
             )}
+            {o.loyalty && (
+              <>
+                <br />
+                Avantage fidélité
+                {o.discount > 0 && " · −" + money(o.discount)}
+              </>
+            )}
             {o.promo && (
               <>
                 <br />

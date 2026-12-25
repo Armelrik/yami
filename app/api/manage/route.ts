@@ -32,6 +32,7 @@ import {
   parsePhone,
 } from "../../../lib/core";
 import { countTrials, eraseTrials } from "../../../lib/trials";
+import { countRewards, getLoyalty, saveLoyalty } from "../../../lib/loyalty";
 import { getPay, savePay } from "../../../lib/pay";
 import { MAX_FEATURED, parseFeatured } from "../../../lib/featured";
 import { parseOptions } from "../../../lib/options";
@@ -51,7 +52,7 @@ export async function GET() {
   const catalog = await getCatalog();
   const headers = { "Cache-Control": "private, no-store" };
   if (can(me, "admin")) {
-    const [staff, promos, reviews, rates, requests, trials, pay] =
+    const [staff, promos, reviews, rates, requests, trials, pay, rule, used] =
       await Promise.all([
         listStaff(),
         listPromos(),
@@ -60,9 +61,21 @@ export async function GET() {
         listRequests(),
         countTrials(),
         getPay(),
+        getLoyalty(),
+        countRewards(),
       ]);
     return Response.json(
-      { ...catalog, staff, promos, reviews, rates, requests, trials, pay },
+      {
+        ...catalog,
+        staff,
+        promos,
+        reviews,
+        rates,
+        requests,
+        trials,
+        pay,
+        loyalty: { ...rule, used },
+      },
       { headers },
     );
   }
@@ -235,6 +248,19 @@ export async function POST(req: Request) {
           `Choix invalide : ${MAX_FEATURED} plats de la carte au maximum.`,
         );
       await saveFeatured(ids);
+      return ok;
+    }
+    case "loyalty": {
+      const { kind } = input,
+        every = amount(input.every, 0);
+      if (every === null || every > 50)
+        return fail(400, "Nombre de commandes invalide : 50 au maximum.");
+      if (kind !== "percent" && kind !== "amount" && kind !== "delivery")
+        return fail(400, "Avantage invalide.");
+      const value = kind === "delivery" ? 0 : amount(input.value, 1);
+      if (value === null || (kind === "percent" && value > 100))
+        return fail(400, "Valeur invalide.");
+      await saveLoyalty({ every, kind, value });
       return ok;
     }
     case "pay": {

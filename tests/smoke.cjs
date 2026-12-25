@@ -487,6 +487,12 @@ const PASSWORD = "motdepasse-test";
     await kitchen.tap("Sans horaires");
     await kitchen.getByText("Horaires supprimés.").waitFor();
     await kitchen.getByRole("link", { name: "Commandes" }).click();
+    await admin.goto(BASE + "/admin#promos/fidelite");
+    await admin.getByText("Arrêtée : les clients ne voient rien.").waitFor();
+    await admin.getByLabel("Nombre de commandes livrées").fill("1");
+    await admin.tap("Activer la fidélité");
+    await admin.getByText(/^Active : Livraison offerte après 1/).waitFor();
+    await admin.shot("fidelite");
     for (const width of [1536, 390]) {
       const client = await open("/", width);
       // Accueil : trois catégories de trois plats au plus.
@@ -631,6 +637,16 @@ const PASSWORD = "motdepasse-test";
         .getByRole("dialog")
         .getByText("Brochettes de test")
         .waitFor();
+      // Une commande livrée : la suivante a sa livraison offerte.
+      await basket.getByText(/^Fidélité : la livraison offerte/).waitFor();
+      await client.shot("fidelite-panier" + width, false);
+      await basket.getByText("Commander", { exact: true }).click();
+      await basket.getByText(/^Merci de votre fidélité/).waitFor();
+      await basket.getByText("1 600 F CFA").waitFor();
+      await client.goto(BASE + "/#commandes", { waitUntil: "networkidle" });
+      await client.getByText(/^Fidélité : vous avez/).waitFor();
+      await fits("fidélité", client);
+      await client.shot("fidelite" + width, false);
       console.log(width, "ok");
     }
     // Le livreur est là ; le reste concerne de vrais restaurants.
