@@ -315,6 +315,12 @@ export function Board({ me }: { me: Me }) {
             {me.role !== "kitchen" && (
               <>
                 <br />À encaisser : {money(o.total)}
+                {o.pay !== undefined && (
+                  <>
+                    <br />
+                    Votre gain : {money(o.pay)}
+                  </>
+                )}
               </>
             )}
             {o.rider && (

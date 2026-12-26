@@ -232,6 +232,8 @@ export type TrackedOrder = Order & {
   events: OrderEvent[];
   rating?: number;
   rider?: Rider;
+  // Gain du livreur, envoyé à lui seul.
+  pay?: number;
 };
 // Le quartier seul est montré tant que le livreur n'a pas pris la course.
 export const zoneOf = (address: string) => address.split(" · ")[0];

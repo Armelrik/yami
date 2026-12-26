@@ -28,8 +28,10 @@ export default function Pay({ pay, run }: { pay: number; run: Send }) {
           defaultValue={pay}
         />
         <p>
-          Le livreur garde ce montant sur les espèces encaissées et remet le
-          reste. Un nouveau montant vaut pour les prochaines courses seulement.
+          Il vaut partout, sauf exception :{" "}
+          <a href="#reglages/quartiers">prix par quartier</a>. Le livreur garde
+          ce montant sur les espèces encaissées et remet le reste. Un nouveau
+          montant vaut pour les prochaines courses seulement.
         </p>
         <button className="cta">Enregistrer le montant</button>
       </form>

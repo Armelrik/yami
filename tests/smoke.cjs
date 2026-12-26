@@ -286,15 +286,17 @@ const PASSWORD = "motdepasse-test";
         has: admin.getByText(name, { exact: true }),
       });
     await zone("Koulouba").getByText("Modifier").click();
-    await admin.getByLabel("Frais pour Koulouba").fill("700");
-    await zone("Koulouba").getByText("Enregistrer le prix").click();
-    await zone("Koulouba").getByText("Prix propre").waitFor();
+    await admin.getByLabel("Prix pour le client · Koulouba").fill("700");
+    await zone("Koulouba").getByText("Enregistrer").click();
+    await zone("Koulouba").getByText("700 F CFA").waitFor();
     await admin.getByText("Ajouter un quartier", { exact: true }).click();
     for (const name of ["Karpala", "karpala"]) {
       await admin.getByLabel("Nom du quartier").fill(name);
-      await admin.getByLabel("Frais du nouveau quartier").fill("1500");
+      await admin.getByLabel("Prix pour le client · nouveau").fill("1500");
+      await admin.getByLabel("Paie du livreur · nouveau").fill("1000");
       await admin.tap("Ajouter le quartier");
       await zone("Karpala").getByText("1 500 F CFA").waitFor();
+      await zone("Karpala").getByText("Livreur : 1 000 F CFA").waitFor();
     }
     await admin.getByText("Ce quartier est déjà dans la liste.").waitFor();
     const size0 = admin.viewportSize();
@@ -658,6 +660,10 @@ const PASSWORD = "motdepasse-test";
       await card(courier).waitFor();
       if (await card(courier).getByText("+22670000009").count())
         throw Error("Téléphone visible avant la prise en charge");
+      await card(courier).getByText("Votre gain : 500 F CFA").waitFor();
+      if (await card(kitchen).getByText("Votre gain").count())
+        throw Error("Gain du livreur visible par le restaurant");
+      await courier.shot("gain" + width);
       await card(courier).getByText("Récupérer la commande").click();
       await card(courier).getByText("Portail bleu").waitFor();
       if (await card(courier).getByText("Sans piment").count())

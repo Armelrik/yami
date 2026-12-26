@@ -41,6 +41,7 @@ export type Data = Catalog & {
   staff: (Me & { id: string; name: string })[];
   trials: number;
   pay: number;
+  pays: Record<string, number>;
   loyalty: Rule & { used: number };
   promos: Promo[];
   reviews: AdminReview[];
@@ -252,9 +253,7 @@ function Panel({ me, setMe }: { me: Me; setMe: (me: Me | null) => void }) {
                 run={run}
               />
             )}
-            {tab === "quartiers" && (
-              <Zones settings={data.settings} run={run} />
-            )}
+            {tab === "quartiers" && <Zones data={data} run={run} />}
             {tab === "equipe" && <Staff data={data} run={run} />}
             {(tab === "livraison" || tab === "contact") && (
               <Options

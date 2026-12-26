@@ -1,25 +1,21 @@
 "use client";
 import { useState } from "react";
-import {
-  deliveryFee,
-  money,
-  normalize,
-  ownFee,
-  type Settings,
-} from "../../lib/core";
+import { deliveryFee, money, normalize, ownFee } from "../../lib/core";
+import type { Data } from "./admin";
 import type { Send } from "./forms";
 import { usePages } from "./pager";
-// Vide : le quartier suit les frais généraux.
+// Vide : le quartier suit le montant général.
 const read = (form: HTMLFormElement) => {
-  const f = new FormData(form),
-    fee = f.get("fee");
-  return { name: f.get("name"), fee: fee === "" ? null : Number(fee) };
+  const f = new FormData(form);
+  const amount = (key: string) =>
+    f.get(key) === "" ? null : Number(f.get(key));
+  return { name: f.get("name"), fee: amount("fee"), pay: amount("pay") };
 };
 export default function Zones({
-  settings: s,
+  data: { settings: s, pay, pays },
   run,
 }: {
-  settings: Settings;
+  data: Data;
   run: Send;
 }) {
   const [query, search] = useState("");
@@ -27,16 +23,22 @@ export default function Zones({
     normalize(z).includes(normalize(query.trim())),
   );
   const { shown, pager, turn } = usePages(found, "Pages de quartiers");
-  const fee = (label: string, value?: number) => (
+  const ownPay = (z: string) => (Object.hasOwn(pays, z) ? pays[z] : undefined);
+  const field = (
+    name: "fee" | "pay",
+    title: string,
+    zone: string,
+    value?: number,
+  ) => (
     <>
-      Frais de livraison (F CFA)
+      {title} (F CFA)
       <input
-        name="fee"
-        aria-label={label}
+        name={name}
+        aria-label={title + " · " + zone}
         type="number"
         min={0}
         max={1000000}
-        placeholder={"Vide : " + money(s.delivery)}
+        placeholder={"Vide : " + money(name === "fee" ? s.delivery : pay)}
         defaultValue={value ?? ""}
       />
     </>
@@ -45,8 +47,8 @@ export default function Zones({
     <>
       <h2>Quartiers</h2>
       <p>
-        Sans prix propre, un quartier suit les frais généraux :{" "}
-        {money(s.delivery)}. La paie du livreur ne change pas.
+        Sans montant propre, un quartier suit les montants généraux :{" "}
+        {money(s.delivery)} pour le client, {money(pay)} pour le livreur.
       </p>
       <details style={{ marginBottom: "1rem" }}>
         <summary>Ajouter un quartier</summary>
@@ -65,7 +67,8 @@ export default function Zones({
             required
             maxLength={60}
           />
-          {fee("Frais du nouveau quartier")}
+          {field("fee", "Prix pour le client", "nouveau")}
+          {field("pay", "Paie du livreur", "nouveau")}
           <button className="cta">Ajouter le quartier</button>
         </form>
       </details>
@@ -81,18 +84,26 @@ export default function Zones({
         }}
       />
       {shown.map((z) => {
-        const own = ownFee(s, z);
+        const own = ownFee(s, z),
+          reward = ownPay(z),
+          loss = (reward ?? pay) - deliveryFee(s, z);
         return (
           <article key={z}>
             <div className="row">
               <div>
                 <strong>{z}</strong>
-                {own === undefined ? "Frais généraux" : "Prix propre"}
+                Livreur : {money(reward ?? pay)}
+                {loss > 0 && (
+                  <>
+                    <br />
+                    Yami complète {money(loss)} par course.
+                  </>
+                )}
               </div>
               <strong>{money(deliveryFee(s, z))}</strong>
             </div>
             {/* Se referme après l'enregistrement. */}
-            <details key={own ?? "general"}>
+            <details key={own + "/" + reward}>
               <summary>Modifier</summary>
               <form
                 onSubmit={(e) => {
@@ -100,8 +111,9 @@ export default function Zones({
                   run({ action: "zone", ...read(e.currentTarget), name: z });
                 }}
               >
-                {fee("Frais pour " + z, own)}
-                <button className="cta">Enregistrer le prix</button>
+                {field("fee", "Prix pour le client", z, own)}
+                {field("pay", "Paie du livreur", z, reward)}
+                <button className="cta">Enregistrer</button>
                 {s.zones.length > 1 && (
                   <button
                     type="button"

@@ -35,7 +35,7 @@ import {
 } from "../../../lib/core";
 import { countTrials, eraseTrials } from "../../../lib/trials";
 import { countRewards, getLoyalty, saveLoyalty } from "../../../lib/loyalty";
-import { getPay, savePay } from "../../../lib/pay";
+import { getPay, getZonePays, savePay, saveZonePay } from "../../../lib/pay";
 import { MAX_FEATURED, parseFeatured } from "../../../lib/featured";
 import { parseOptions } from "../../../lib/options";
 import { currentAccount } from "../../../lib/identity";
@@ -54,18 +54,29 @@ export async function GET() {
   const catalog = await getCatalog();
   const headers = { "Cache-Control": "private, no-store" };
   if (can(me, "admin")) {
-    const [staff, promos, reviews, rates, requests, trials, pay, rule, used] =
-      await Promise.all([
-        listStaff(),
-        listPromos(),
-        allReviews(),
-        getRates(),
-        listRequests(),
-        countTrials(),
-        getPay(),
-        getLoyalty(),
-        countRewards(),
-      ]);
+    const [
+      staff,
+      promos,
+      reviews,
+      rates,
+      requests,
+      trials,
+      pay,
+      rule,
+      used,
+      pays,
+    ] = await Promise.all([
+      listStaff(),
+      listPromos(),
+      allReviews(),
+      getRates(),
+      listRequests(),
+      countTrials(),
+      getPay(),
+      getLoyalty(),
+      countRewards(),
+      getZonePays(),
+    ]);
     return Response.json(
       {
         ...catalog,
@@ -76,6 +87,7 @@ export async function GET() {
         requests,
         trials,
         pay,
+        pays,
         loyalty: { ...rule, used },
       },
       { headers },
@@ -320,9 +332,10 @@ export async function POST(req: Request) {
       const settings = await getSettings(),
         { zones, fees } = settings;
       const name = text(input.name, 60)?.replaceAll(" · ", " "),
-        fee = input.fee === null ? undefined : amount(input.fee, 0);
+        fee = input.fee === null ? undefined : amount(input.fee, 0),
+        pay = input.pay === null ? undefined : amount(input.pay, 0);
       if (!name) return fail(400, "Indiquez le nom du quartier.");
-      if (fee === null) return fail(400, "Frais invalides.");
+      if (fee === null || pay === null) return fail(400, "Montant invalide.");
       if (input.add) {
         if (zones.some((z) => normalize(z) === normalize(name)))
           return fail(409, "Ce quartier est déjà dans la liste.");
@@ -330,6 +343,7 @@ export async function POST(req: Request) {
       } else if (!zones.includes(name))
         return fail(404, "Quartier introuvable.");
       const { [name]: _, ...others } = fees;
+      await saveZonePay(name, pay);
       await saveSettings({
         ...settings,
         zones: input.add ? [...zones, name] : zones,
@@ -343,6 +357,7 @@ export async function POST(req: Request) {
       if (!zones.length) return fail(400, "Gardez au moins un quartier.");
       const { [String(input.name)]: _, ...fees } = settings.fees;
       await saveSettings({ ...settings, zones, fees });
+      await saveZonePay(String(input.name));
       return ok;
     }
     case "staff": {

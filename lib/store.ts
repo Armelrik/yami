@@ -4,7 +4,7 @@ import type { Account } from "./accounts";
 import { query } from "./db";
 import { commission } from "./commissions";
 import { progress } from "./loyalty";
-import { getPay } from "./pay";
+import { payTable } from "./pay";
 import { claimPromo, releasePromo } from "./promos";
 type Row = Record<string, unknown>;
 const DAY = 86400000;
@@ -110,7 +110,7 @@ export async function adoptOrders(guest: string, account: string) {
 async function select(where: string, params: (string | number)[], end: string) {
   const [rows, steps] = await Promise.all([
     query(
-      `SELECT ${columns},d.courier,a.phone AS rider,s.name AS rider_name FROM orders o LEFT JOIN deliveries d ON d.order_id=o.id
+      `SELECT ${columns},d.courier,d.pay,a.phone AS rider,s.name AS rider_name FROM orders o LEFT JOIN deliveries d ON d.order_id=o.id
        LEFT JOIN accounts a ON a.id=d.courier AND a.role='courier' LEFT JOIN staff_access s ON s.account_id=a.id WHERE o.confirmed IS NOT NULL AND ${where} ${end}`,
       params,
     ),
@@ -124,6 +124,7 @@ async function select(where: string, params: (string | number)[], end: string) {
     owner: String(r.owner),
     restaurant: String(r.restaurant),
     courier: (r.courier as string | null) ?? undefined,
+    pay: Number(r.pay ?? 0),
     rider: r.rider
       ? ({
           name: String(r.rider_name ?? ""),
@@ -183,11 +184,14 @@ export async function staffQueue(actor: Account): Promise<TrackedOrder[]> {
       [actor.id],
       oldest,
     );
-    return found.map(({ order, courier }) =>
+    // Le livreur voit son gain avant de prendre la course, puis le montant figé.
+    const payFor = await payTable();
+    return found.map(({ order, courier, pay }) =>
       courier === actor.id
-        ? { ...order, note: undefined }
+        ? { ...order, pay, note: undefined }
         : {
             ...order,
+            pay: payFor(order.address),
             note: undefined,
             address: zoneOf(order.address),
             customer: "",
@@ -203,10 +207,14 @@ export async function find(id: string) {
 // Le premier livreur obtient la commande ; un nouvel essai du même reste valide.
 // Son montant est figé ici. Un administrateur qui livre n'est pas rémunéré.
 export async function takeDelivery(id: string, courier: string) {
+  const [[order], payFor] = await Promise.all([
+    query("SELECT address FROM orders WHERE id=$1", [id]),
+    payTable(),
+  ]);
   await query(
     `INSERT INTO deliveries(order_id,courier,pay)
      VALUES($1,$2,CASE WHEN EXISTS(SELECT 1 FROM accounts WHERE id=$2 AND role='courier') THEN $3 ELSE 0 END) ON CONFLICT DO NOTHING`,
-    [id, courier, await getPay()],
+    [id, courier, payFor(String(order?.address ?? ""))],
   );
   const rows = await query("SELECT courier FROM deliveries WHERE order_id=$1", [
     id,
