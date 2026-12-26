@@ -24,6 +24,7 @@ import {
   money,
   normalize,
   deliveryFee,
+  missing,
   feeRange,
   promoLabel,
   ratingLabel,
@@ -92,6 +93,7 @@ export default function Home({
     input = useRef<HTMLInputElement>(null);
   const bill = quote(cart, catalog, [], address[0]),
     [near, far] = feeRange(settings),
+    short = missing(settings, bill.subtotal),
     shop = restaurants.find((r) => r.id === bill.lines[0]?.restaurant),
     dish = dishes.find((d) => d.id === selected);
   // Heure retenue : celle choisie si elle reste possible, sinon au plus tôt.
@@ -454,11 +456,28 @@ export default function Home({
           )}
           <button
             className="cta"
-            disabled={busy || (!shop.open && !wanted)}
+            disabled={busy || short > 0 || (!shop.open && !wanted)}
             onClick={() => checkout()}
           >
-            {shop.open || wanted ? "Commander" : "Restaurant fermé"}
+            {!shop.open && !wanted
+              ? "Restaurant fermé"
+              : short
+                ? `Encore ${money(short)}`
+                : "Commander"}
           </button>
+          {short > 0 && (
+            <small>
+              <span>
+                Minimum de commande : {money(settings.minimum)} de plats.{" "}
+                <a
+                  style={{ textDecoration: "underline" }}
+                  href={"/restaurant/" + shop.id}
+                >
+                  Ajouter un plat
+                </a>
+              </span>
+            </small>
+          )}
           {settings.eta && !wanted && (
             <small className="eta">
               <Clock />

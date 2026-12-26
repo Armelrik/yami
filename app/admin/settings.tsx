@@ -168,6 +168,7 @@ export function Options({
             ...(part === "livraison" && {
               delivery: Number(f.delivery),
               service: Number(f.service),
+              minimum: Number(f.minimum),
             }),
             action: "settings",
           })),
@@ -179,6 +180,11 @@ export function Options({
           <h2>Livraison</h2>
           {field("delivery", "Frais de livraison (F CFA)", "number")}
           {field("service", "Frais de service (F CFA)", "number")}
+          {field(
+            "minimum",
+            "Minimum de plats par commande, 0 si aucun (F CFA)",
+            "number",
+          )}
           {field("eta", "Délai annoncé, par exemple 30 à 45 min")}
           <p>
             Ces frais valent partout, sauf exception :{" "}

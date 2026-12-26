@@ -536,6 +536,40 @@ const PASSWORD = "motdepasse-test";
     await admin.tap("Activer la fidélité");
     await admin.getByText(/^Active : Livraison offerte après 1/).waitFor();
     await admin.shot("fidelite");
+    const minimum = async (value) => {
+      await admin.go("Réglages", "Livraison");
+      await admin.getByLabel("Minimum de plats").fill(value);
+      await admin.tap("Enregistrer");
+      await admin.getByText("Réglages enregistrés.").waitFor();
+    };
+    await minimum("2000");
+    const small = await open("/restaurant/1", 390);
+    await small.tap("Ajouter Brochettes");
+    await small.tap(/^Ajouter · 1 500/);
+    await small.tap("Panier");
+    const bag = small.getByRole("dialog");
+    if (await bag.getByRole("button", { name: "Encore 500 F" }).isEnabled())
+      throw Error("Commande possible sous le minimum");
+    await bag.getByText(/^Minimum de commande/).scrollIntoViewIfNeeded();
+    await small.shot("minimum", false);
+    const low = await small.evaluate(() =>
+      fetch("/api/orders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          cart: JSON.parse(localStorage.yami).cart,
+          customer: "Test",
+          phone: "70000006",
+          address: "Koulouba · Portail",
+        }),
+      }).then(async (r) => r.status + (await r.json()).error),
+    );
+    if (!/^409Le minimum de commande est de 2.000/.test(low))
+      throw Error("Serveur : minimum ignoré, " + low);
+    await bag.getByLabel("Augmenter").click();
+    await bag.getByText("Commander", { exact: true }).waitFor();
+    // Juste au minimum, la commande passe : la suite commande 1 500 F.
+    await minimum("1500");
     for (const width of [1536, 390]) {
       const client = await open("/", width);
       // Accueil : trois catégories de trois plats au plus.

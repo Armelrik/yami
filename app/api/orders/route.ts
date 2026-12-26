@@ -1,5 +1,12 @@
 import { after } from "next/server";
-import { benefit, parseCode, parsePhone, quote } from "../../../lib/core";
+import {
+  benefit,
+  missing,
+  money,
+  parseCode,
+  parsePhone,
+  quote,
+} from "../../../lib/core";
 import { can } from "../../../lib/access";
 import { progress } from "../../../lib/loyalty";
 import { getCatalog } from "../../../lib/catalog";
@@ -142,6 +149,11 @@ export async function POST(req: Request) {
   } catch {
     return fail(409, "Un plat n’est plus disponible. Actualisez la page.");
   }
+  if (missing(catalog.settings, bill.subtotal))
+    return fail(
+      409,
+      `Le minimum de commande est de ${money(catalog.settings.minimum)} de plats.`,
+    );
   const shop = catalog.restaurants.find(
     (r) => r.id === bill.lines[0].restaurant,
   )!;

@@ -40,6 +40,8 @@ export type Dish = {
 export type Settings = {
   delivery: number;
   service: number;
+  // Minimum de plats, avant réduction ; 0 : aucun.
+  minimum: number;
   eta: string;
   zones: string[];
   // Prix propre à un quartier ; absent, les frais généraux s'appliquent.
@@ -52,6 +54,7 @@ export type Settings = {
 export const defaults: Settings = {
   delivery: 500,
   service: 100,
+  minimum: 0,
   eta: "",
   zones: [
     "Ouaga 2000",
@@ -67,6 +70,9 @@ export const defaults: Settings = {
   email: "",
   address: "",
 };
+// Ce qu'il manque au panier pour pouvoir commander.
+export const missing = (s: Settings, subtotal: number) =>
+  Math.max(0, s.minimum - subtotal);
 export const ownFee = ({ fees }: Settings, zone?: string) =>
   zone !== undefined && Object.hasOwn(fees, zone) ? fees[zone] : undefined;
 export const deliveryFee = (s: Settings, zone?: string) =>

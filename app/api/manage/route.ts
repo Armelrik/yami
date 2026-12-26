@@ -306,8 +306,9 @@ export async function POST(req: Request) {
       return ok;
     case "settings": {
       const delivery = amount(input.delivery, 0),
-        service = amount(input.service, 0);
-      if (delivery === null || service === null)
+        service = amount(input.service, 0),
+        minimum = amount(input.minimum, 0);
+      if (delivery === null || service === null || minimum === null)
         return fail(400, "Frais invalides.");
       const phone = input.phone ? parsePhone(input.phone) : "";
       if (phone === null) return fail(400, "Téléphone de contact invalide.");
@@ -318,6 +319,7 @@ export async function POST(req: Request) {
       await saveSettings({
         delivery,
         service,
+        minimum,
         zones,
         fees,
         phone,

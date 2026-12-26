@@ -33,6 +33,8 @@ export default async function Infos() {
                 : money(near)}
               . Service : {money(s.service)}. Le total est affiché avant
               validation et se règle en espèces au livreur.
+              {s.minimum > 0 &&
+                ` Minimum de commande : ${money(s.minimum)} de plats.`}
             </p>
             <p>
               Quartiers livrés :{" "}
