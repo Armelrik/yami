@@ -91,19 +91,37 @@ export async function settle(s: {
   note: string;
   author: string;
 }) {
-  const known = await query("SELECT 1 AS x FROM settlements WHERE id=$1", [
-    s.id,
-  ]);
-  if (known.length) return true;
-  const balance = (await balances()).find(
-    (b) => b.kind === s.kind && b.id === s.target,
-  );
-  if (!balance || s.amount > balance.due - balance.settled) return false;
-  await query(
-    "INSERT INTO settlements(id,kind,target,amount,note,author,created) VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT DO NOTHING",
-    [s.id, s.kind, s.target, s.amount, s.note, s.author, Date.now()],
-  );
-  return true;
+  // Le rang est lu avant le solde et n'est pris qu'une fois : si un autre
+  // versement passe entre-temps, l'ajout échoue et le solde est relu.
+  for (let tries = 0; tries < 5; tries++) {
+    const known = await query("SELECT 1 AS x FROM settlements WHERE id=$1", [
+      s.id,
+    ]);
+    if (known.length) return true;
+    const [{ turn }] = await query(
+      "SELECT count(*)+1 AS turn FROM settlements WHERE kind=$1 AND target=$2",
+      [s.kind, s.target],
+    );
+    const balance = (await balances()).find(
+      (b) => b.kind === s.kind && b.id === s.target,
+    );
+    if (!balance || s.amount > balance.due - balance.settled) return false;
+    const added = await query(
+      "INSERT INTO settlements(id,kind,target,amount,note,author,created,turn) VALUES($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT DO NOTHING RETURNING id",
+      [
+        s.id,
+        s.kind,
+        s.target,
+        s.amount,
+        s.note,
+        s.author,
+        Date.now(),
+        Number(turn),
+      ],
+    );
+    if (added.length) return true;
+  }
+  return false;
 }
 // Une erreur s'annule sans s'effacer : la ligne reste visible.
 export const cancelSettlement = (id: string) =>

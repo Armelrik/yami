@@ -13,6 +13,7 @@ test("comptes : seules les livraisons de la période comptent", async () => {
     DAY = 86400000;
   for (const bad of ["2026-02-30", "10/03/2026", "", null])
     assert.equal(parseDay(bad), null);
+  await (await import("./commissions")).saveRates({ base: 0, shops: {} });
   await setOpen("0", true);
   await grant("+22660000001", "courier", null);
   const courier = (await openSession("+22660000001")).account;

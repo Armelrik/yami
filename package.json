@@ -6,6 +6,7 @@
     "build": "next build --webpack",
     "start": "next start",
     "test": "tsx --test lib/*.test.ts",
+    "repetition": "node tests/journee.cjs",
     "db:init": "node --env-file-if-exists=.env.local scripts/migrate.mjs",
     "staff": "tsx --env-file-if-exists=.env.local scripts/staff.ts",
     "vercel-build": "npm run db:init && npm run build"

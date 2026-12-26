@@ -11,6 +11,7 @@ test("effacer les essais laisse les vraies commandes et leurs comptes", async ()
   const { grant, openSession } = await import("./accounts");
   const { query } = await import("./db");
   const s = await import("./store");
+  await (await import("./commissions")).saveRates({ base: 0, shops: {} });
   await setOpen("0", true);
   await (await import("./pay")).savePay(0);
   const rider = async (phone: string) => {

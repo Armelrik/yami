@@ -54,7 +54,7 @@ export type Settings = {
 export const defaults: Settings = {
   delivery: 500,
   service: 100,
-  minimum: 0,
+  minimum: 1500,
   eta: "",
   zones: [
     "Ouaga 2000",

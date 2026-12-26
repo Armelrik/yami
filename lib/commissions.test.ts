@@ -10,8 +10,8 @@ test("commission : taux général, taux propre, montant figé et privé", async 
   const { quote, defaults } = await import("./core");
   const { report } = await import("./reports");
   const s = await import("./store");
-  assert.deepEqual(await getRates(), { base: 0, shops: {} });
-  assert.equal(await commission("0", 2500), 0);
+  assert.deepEqual(await getRates(), { base: 1000, shops: {} });
+  assert.equal(await commission("0", 2500), 250);
   await saveRates({ base: 1500, shops: { "1": 1250, "2": 0 } });
   await saveSettings(defaults);
   assert.equal(await commission("0", 2500), 375);

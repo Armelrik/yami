@@ -95,6 +95,10 @@ ALTER TABLE staff_access ADD COLUMN IF NOT EXISTS name text;
 ALTER TABLE order_events ADD COLUMN IF NOT EXISTS ready bigint;
 ALTER TABLE deliveries ADD COLUMN IF NOT EXISTS pay integer;
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS loyalty integer;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS gift integer;
+CREATE UNIQUE INDEX IF NOT EXISTS orders_gift ON orders(owner, gift);
+ALTER TABLE settlements ADD COLUMN IF NOT EXISTS turn integer;
+CREATE UNIQUE INDEX IF NOT EXISTS settlements_turn ON settlements(kind, target, turn);
 INSERT INTO restaurants(id,name,image,created) VALUES
  ('0','Chez Awa','/6.webp',0),('1','Le Maquis','/7.webp',1),('2','Chez Fati','/8.webp',2)
 ON CONFLICT DO NOTHING;

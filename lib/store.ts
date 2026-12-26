@@ -60,12 +60,25 @@ export async function confirmOrder(owner: string, id: string) {
   );
   if (!order) return "expired";
   // L'avantage a pu servir sur une autre commande depuis ce devis.
-  if (
-    Number(order.loyalty) &&
-    !order.confirmed &&
-    !(await progress(owner))?.ready
-  )
-    return "loyalty";
+  // Son rang, unique par client, est pris avec la confirmation : deux onglets
+  // ne peuvent pas l'obtenir ensemble.
+  let gift: number | null = null;
+  const confirmed = async () =>
+    (
+      await query(
+        "SELECT 1 AS x FROM orders WHERE id=$1 AND owner=$2 AND confirmed IS NOT NULL",
+        [id, owner],
+      )
+    ).length > 0;
+  if (Number(order.loyalty) && !order.confirmed) {
+    const [{ last }] = await query(
+      "SELECT coalesce(max(gift),0) AS last FROM orders WHERE owner=$1",
+      [owner],
+    );
+    gift = Number(last) + 1;
+    if (!(await progress(owner))?.ready)
+      return (await confirmed()) ? "ok" : "loyalty";
+  }
   const { promo } = JSON.parse(String(order.payload));
   if (
     promo &&
@@ -73,11 +86,17 @@ export async function confirmOrder(owner: string, id: string) {
     !(await claimPromo(promo, String(order.phone), id))
   )
     return "promo";
-  const rows = await query(
-    `UPDATE orders SET confirmed=coalesce(confirmed,$1) WHERE owner=$2 AND id=$3 AND (confirmed IS NOT NULL OR (created>=$4
+  let rows: Row[];
+  try {
+    rows = await query(
+      `UPDATE orders SET gift=CASE WHEN confirmed IS NULL THEN $5 ELSE gift END,confirmed=coalesce(confirmed,$1) WHERE owner=$2 AND id=$3 AND (confirmed IS NOT NULL OR (created>=$4
      AND EXISTS(SELECT 1 FROM restaurants r WHERE r.id=orders.restaurant AND r.is_open=1 AND r.archived=0))) RETURNING id`,
-    [now, owner, id, now - 300000],
-  );
+      [now, owner, id, now - 300000, gift],
+    );
+  } catch (e) {
+    if (!gift || !/unique/i.test((e as Error).message)) throw e;
+    return (await confirmed()) ? "ok" : "loyalty";
+  }
   if (rows.length) return "ok";
   if (promo) await releasePromo(id);
   return "expired";
@@ -102,23 +121,24 @@ export async function purge(now = Date.now()) {
 // À la connexion d'un client, les commandes du navigateur rejoignent son compte.
 export async function adoptOrders(guest: string, account: string) {
   for (const table of ["orders", "client_devices"])
-    await query(`UPDATE ${table} SET owner=$1 WHERE owner=$2`, [
-      account,
-      guest,
-    ]);
+    await query(
+      `UPDATE ${table} SET owner=$1${table === "orders" ? ",gift=NULL" : ""} WHERE owner=$2`,
+      [account, guest],
+    );
 }
 async function select(where: string, params: (string | number)[], end: string) {
-  const [rows, steps] = await Promise.all([
-    query(
-      `SELECT ${columns},d.courier,d.pay,a.phone AS rider,s.name AS rider_name FROM orders o LEFT JOIN deliveries d ON d.order_id=o.id
-       LEFT JOIN accounts a ON a.id=d.courier AND a.role='courier' LEFT JOIN staff_access s ON s.account_id=a.id WHERE o.confirmed IS NOT NULL AND ${where} ${end}`,
-      params,
-    ),
-    query(
-      `SELECT e.order_id,e.status,e.at,e.ready FROM order_events e WHERE e.order_id IN (SELECT o.id FROM orders o LEFT JOIN deliveries d ON d.order_id=o.id WHERE o.confirmed IS NOT NULL AND ${where} ${end}) ORDER BY e.step`,
-      params,
-    ),
-  ]);
+  const rows = await query(
+    `SELECT ${columns},d.courier,d.pay,a.phone AS rider,s.name AS rider_name FROM orders o LEFT JOIN deliveries d ON d.order_id=o.id
+     LEFT JOIN accounts a ON a.id=d.courier AND a.role='courier' LEFT JOIN staff_access s ON s.account_id=a.id WHERE o.confirmed IS NOT NULL AND ${where} ${end}`,
+    params,
+  );
+  if (!rows.length) return [];
+  // Lues ensuite, et pour ces commandes seules : aucune ne peut arriver sans
+  // l'étape qui vient de la faire entrer dans la liste.
+  const steps = await query(
+    `SELECT order_id,status,at,ready FROM order_events WHERE order_id IN (${rows.map((_, n) => "$" + (n + 1)).join(",")}) ORDER BY step`,
+    rows.map((r) => String(r.id)),
+  );
   return rows.map((r) => ({
     order: toOrder(r, steps),
     owner: String(r.owner),
